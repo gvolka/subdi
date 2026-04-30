@@ -1,6 +1,23 @@
 <!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>SubDi</title>
 <style>
+/* Layout concept: a white, full-bleed modelling viewport. All chrome is white liquid glass: one capsule toolbar, one capsule command ribbon and one capsule command line share the same left/right edges; layers and properties float on the right. Single deliberate light theme. */
+:root{
+  color-scheme:light;
+  --paper:#ffffff;
+  --glass-a:rgba(255,255,255,.80); --glass-b:rgba(248,249,251,.58);
+  --rim:rgba(255,255,255,.95); --hair:rgba(18,24,38,.075);
+  --shadow:0 14px 44px rgba(20,28,45,.10),0 2px 8px rgba(20,28,45,.06);
+  --ink:#16191f; --ink-2:#5b6271; --ink-3:#9aa1ad;
+  --hover:rgba(18,24,38,.05); --press:rgba(18,24,38,.09);
+  --track:rgba(18,24,38,.055); --chip:#ffffff;
+  --chip-shadow:0 1px 3px rgba(18,24,38,.14),0 0 0 .5px rgba(18,24,38,.08),inset 0 1px 0 #fff;
+  --sep:rgba(18,24,38,.09); --field:rgba(255,255,255,.75); --field-edge:rgba(18,24,38,.10);
+  --focus:#5b8def; --sel:#ffc21a;
+  --font:-apple-system,BlinkMacSystemFont,"SF Pro Text","Inter","Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  --mono:"SF Mono",ui-monospace,Menlo,Consolas,monospace;
+  --edge:12px; --bar:48px;
+}
 #view canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 #ov{touch-action:none}
 </style>
