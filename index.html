@@ -74,6 +74,23 @@ body{background:var(--paper);color:var(--ink);font-family:var(--font);font-size:
 .pill[disabled]{opacity:.3;pointer-events:none}
 .pill.on{background:var(--chip);box-shadow:var(--chip-shadow)}
 .pill .chev{width:10px;height:10px;fill:none;stroke:currentColor;stroke-width:2;opacity:.6}
+/* ---------- side panels ---------- */
+#side{position:absolute;right:max(var(--edge),env(safe-area-inset-right,0px));top:170px;bottom:calc(var(--edge) + 50px + env(safe-area-inset-bottom,0px));width:262px;display:flex;flex-direction:column;gap:10px;z-index:3;pointer-events:none}
+#side>*{pointer-events:auto}
+.panel{display:flex;flex-direction:column;min-height:0;width:100%;box-sizing:border-box}
+#side{align-items:flex-end}
+.panel .expand{display:none}
+#side .panel.min{width:42px;height:42px;max-height:42px;flex:none;border-radius:999px;display:grid;place-items:center}
+.panel.min>header,.panel.min>.body{display:none}
+.panel.min .expand{display:grid;width:34px;height:34px}
+.panel>header{display:flex;align-items:center;gap:2px;padding:9px 9px 6px 16px}
+.panel>header h2{margin:0;font-size:12px;font-weight:650;flex:1}
+.panel .tb{width:28px;height:28px}
+.panel .tb svg{width:16px;height:16px}
+.panel .body{overflow:auto;padding:0 9px 12px;min-height:0}
+.panel.collapsed .body{display:none}
+#layers{flex:0 1 auto;max-height:46%}
+#props{flex:1 1 auto}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <div id="app">
