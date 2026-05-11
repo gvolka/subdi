@@ -169,6 +169,8 @@ input[type=checkbox]{accent-color:#3a3f4a}
 .dchk{display:flex;gap:8px;align-items:center;margin:2px 0 6px;color:var(--ink-2)}
 #toast{position:absolute;left:50%;bottom:72px;transform:translateX(-50%);z-index:60;padding:9px 16px;border-radius:999px;font-weight:550;opacity:0;transition:opacity .2s;pointer-events:none;white-space:nowrap}
 #toast.show{opacity:1}
+@media (max-width:760px){#side{width:220px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <div id="app">
