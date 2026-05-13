@@ -265,6 +265,47 @@ function cleanFaces(m){
   m.touch();
 }
 
+/* ================= Catmull-Clark (with creases) ================= */
+function ccSubdivide(P,F,sharp,forig){
+  const nv=P.length/3,nf=F.length;
+  const emap=new Map(),ea=[],eb=[],ef0=[],ef1=[],fe=new Array(nf);
+  for(let fi=0;fi<nf;fi++){const f=F[fi],n=f.length,r=new Array(n);
+    for(let i=0;i<n;i++){const a=f[i],b=f[(i+1)%n],k=a<b?a*nv+b:b*nv+a;let e=emap.get(k);
+      if(e===undefined){e=ea.length;emap.set(k,e);ea.push(a);eb.push(b);ef0.push(fi);ef1.push(-1);}else if(ef1[e]===-1)ef1[e]=fi;r[i]=e;}
+    fe[fi]=r;}
+  const ne=ea.length,N=nv+ne+nf,Q=new Float64Array(N*3),fo=(nv+ne)*3,eo=nv*3;
+  for(let fi=0;fi<nf;fi++){const f=F[fi],n=f.length;let x=0,y=0,z=0;for(let i=0;i<n;i++){const j=f[i]*3;x+=P[j];y+=P[j+1];z+=P[j+2];}Q[fo+fi*3]=x/n;Q[fo+fi*3+1]=y/n;Q[fo+fi*3+2]=z/n;}
+  const es=new Uint8Array(ne);
+  for(let e=0;e<ne;e++){const a=ea[e],b=eb[e];if(ef1[e]===-1)es[e]=1;else if(sharp&&sharp.has(a<b?a*nv+b:b*nv+a))es[e]=2;}
+  for(let e=0;e<ne;e++){const a=ea[e]*3,b=eb[e]*3,o=eo+e*3;
+    if(es[e]){Q[o]=(P[a]+P[b])/2;Q[o+1]=(P[a+1]+P[b+1])/2;Q[o+2]=(P[a+2]+P[b+2])/2;}
+    else{const f0=fo+ef0[e]*3,f1=fo+ef1[e]*3;for(let k=0;k<3;k++)Q[o+k]=(P[a+k]+P[b+k]+Q[f0+k]+Q[f1+k])/4;}}
+  const val=new Uint16Array(nv),sc=new Uint16Array(nv),ss=new Float64Array(nv*3),ms=new Float64Array(nv*3),fc=new Uint16Array(nv),fs=new Float64Array(nv*3),bnd=new Uint8Array(nv);
+  for(let e=0;e<ne;e++){const a=ea[e],b=eb[e];val[a]++;val[b]++;
+    for(let k=0;k<3;k++){const m=(P[a*3+k]+P[b*3+k])/2;ms[a*3+k]+=m;ms[b*3+k]+=m;}
+    if(es[e]){sc[a]++;sc[b]++;for(let k=0;k<3;k++){ss[a*3+k]+=P[b*3+k];ss[b*3+k]+=P[a*3+k];}}
+    if(ef1[e]===-1){bnd[a]=1;bnd[b]=1;}}
+  for(let fi=0;fi<nf;fi++){const f=F[fi];for(const v of f){fc[v]++;for(let k=0;k<3;k++)fs[v*3+k]+=Q[fo+fi*3+k];}}
+  for(let v=0;v<nv;v++){const o=v*3;
+    if(val[v]===0||sc[v]>=3||(bnd[v]&&fc[v]===1&&val[v]===2)){Q[o]=P[o];Q[o+1]=P[o+1];Q[o+2]=P[o+2];}
+    else if(sc[v]===2){for(let k=0;k<3;k++)Q[o+k]=(4*P[o+k]+ss[o+k])/6;}
+    else if(fc[v]!==val[v]||val[v]<3){Q[o]=P[o];Q[o+1]=P[o+1];Q[o+2]=P[o+2];}
+    else{const n=val[v];for(let k=0;k<3;k++)Q[o+k]=(fs[o+k]/n+2*ms[o+k]/n+(n-3)*P[o+k])/n;}}
+  const NF=[],nfo=[];
+  for(let fi=0;fi<nf;fi++){const f=F[fi],n=f.length,r=fe[fi],c=nv+ne+fi,o=forig?forig[fi]:fi;
+    for(let i=0;i<n;i++){NF.push([f[i],nv+r[i],c,nv+r[(i+n-1)%n]]);nfo.push(o);}}
+  let ns=null;
+  if(sharp&&sharp.size){ns=new Set();for(let e=0;e<ne;e++)if(es[e]===2){const m=nv+e;ns.add(ea[e]*N+m);ns.add(eb[e]*N+m);}}
+  return {P:Q,F:NF,sharp:ns,forig:nfo};
+}
+function meshFlat(m){const P=new Float64Array(m.v.length*3);m.v.forEach((p,i)=>{P[i*3]=p[0];P[i*3+1]=p[1];P[i*3+2]=p[2];});
+  const nv=m.v.length,sharp=new Set();for(const k of m.creases){const [a,b]=eparse(k);sharp.add(a<b?a*nv+b:b*nv+a);}return {P,sharp};}
+function subdivideLevels(m,level){
+  let {P,sharp}=meshFlat(m),F=m.f,forig=null;
+  for(let l=0;l<level;l++){const r=ccSubdivide(P,F,sharp,forig);P=r.P;F=r.F;sharp=r.sharp;forig=r.forig;}
+  if(!forig)forig=F.map((_,i)=>i);
+  return {P,F,sharp,forig};
+}
 </script>
 
 </body></html>
