@@ -288,7 +288,7 @@ function ccSubdivide(P,F,sharp,forig){
   for(let fi=0;fi<nf;fi++){const f=F[fi];for(const v of f){fc[v]++;for(let k=0;k<3;k++)fs[v*3+k]+=Q[fo+fi*3+k];}}
   for(let v=0;v<nv;v++){const o=v*3;
     if(val[v]===0||sc[v]>=3||(bnd[v]&&fc[v]===1&&val[v]===2)){Q[o]=P[o];Q[o+1]=P[o+1];Q[o+2]=P[o+2];}
-    else if(sc[v]===2){for(let k=0;k<3;k++)Q[o+k]=(2*P[o+k]+ss[o+k])/4;}
+    else if(sc[v]===2){for(let k=0;k<3;k++)Q[o+k]=(4*P[o+k]+ss[o+k])/6;}
     else if(fc[v]!==val[v]||val[v]<3){Q[o]=P[o];Q[o+1]=P[o+1];Q[o+2]=P[o+2];}
     else{const n=val[v];for(let k=0;k<3;k++)Q[o+k]=(fs[o+k]/n+2*ms[o+k]/n+(n-3)*P[o+k])/n;}}
   const NF=[],nfo=[];
