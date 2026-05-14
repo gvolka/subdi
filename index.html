@@ -306,6 +306,32 @@ function subdivideLevels(m,level){
   if(!forig)forig=F.map((_,i)=>i);
   return {P,F,sharp,forig};
 }
+function buildDisplay(m,level){
+  const {P,F,sharp,forig}=subdivideLevels(m,level);
+  const nv=P.length/3,nf=F.length;
+  const FN=new Float64Array(nf*3),VN=new Float64Array(nv*3);
+  for(let fi=0;fi<nf;fi++){const f=F[fi],n=f.length;let x=0,y=0,z=0;
+    for(let i=0;i<n;i++){const a=f[i]*3,b=f[(i+1)%n]*3;x+=(P[a+1]-P[b+1])*(P[a+2]+P[b+2]);y+=(P[a+2]-P[b+2])*(P[a]+P[b]);z+=(P[a]-P[b])*(P[a+1]+P[b+1]);}
+    for(const v of f){VN[v*3]+=x;VN[v*3+1]+=y;VN[v*3+2]+=z;}
+    const l=Math.hypot(x,y,z)||1;FN[fi*3]=x/l;FN[fi*3+1]=y/l;FN[fi*3+2]=z/l;}
+  for(let v=0;v<nv;v++){const l=Math.hypot(VN[v*3],VN[v*3+1],VN[v*3+2])||1;VN[v*3]/=l;VN[v*3+1]/=l;VN[v*3+2]/=l;}
+  const sv=new Uint8Array(nv);let vfl=null;
+  if(sharp&&sharp.size){vfl=new Map();for(const k of sharp){const a=Math.floor(k/nv),b=k%nv;sv[a]=1;sv[b]=1;}
+    for(let fi=0;fi<nf;fi++)for(const v of F[fi])if(sv[v]){let l=vfl.get(v);if(!l)vfl.set(v,l=[]);l.push(fi);}}
+  let nt=0;for(const f of F)nt+=f.length-2;
+  const pos=new Float32Array(nt*9),nor=new Float32Array(nt*9),triFace=new Int32Array(nt);
+  let t=0;
+  const put=(v,fi,o)=>{pos[o]=P[v*3];pos[o+1]=P[v*3+1];pos[o+2]=P[v*3+2];
+    if(sv[v]){let x=0,y=0,z=0;const fx=FN[fi*3],fy=FN[fi*3+1],fz=FN[fi*3+2];for(const g of vfl.get(v)){const gx=FN[g*3],gy=FN[g*3+1],gz=FN[g*3+2];if(gx*fx+gy*fy+gz*fz>0.6){x+=gx;y+=gy;z+=gz;}}const l=Math.hypot(x,y,z)||1;nor[o]=x/l;nor[o+1]=y/l;nor[o+2]=z/l;}
+    else{nor[o]=VN[v*3];nor[o+1]=VN[v*3+1];nor[o+2]=VN[v*3+2];}};
+  for(let fi=0;fi<nf;fi++){const f=F[fi];for(let k=1;k<f.length-1;k++){const o=t*9;put(f[0],fi,o);put(f[k],fi,o+3);put(f[k+1],fi,o+6);triFace[t]=forig[fi];t++;}}
+  // surface edges: images of cage edges
+  const em=new Map(),wl=[];
+  for(let fi=0;fi<nf;fi++){const f=F[fi],n=f.length;for(let i=0;i<n;i++){const a=f[i],b=f[(i+1)%n],k=a<b?a*nv+b:b*nv+a;const g=em.get(k);if(g===undefined)em.set(k,fi);else em.set(k,-2-(forig[g]!==forig[fi]?1:0));}}
+  for(const [k,g] of em){if(g>=0||g===-3){const a=Math.floor(k/nv),b=k%nv;wl.push(P[a*3],P[a*3+1],P[a*3+2],P[b*3],P[b*3+1],P[b*3+2]);}}
+  return {pos,nor,triFace,wire:new Float32Array(wl),P,F};
+}
+
 </script>
 
 </body></html>
