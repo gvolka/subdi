@@ -412,6 +412,24 @@ function undo(){if(!UNDO.length)return msg('Nothing to undo');REDO.push(snapshot
 function redo(){if(!REDO.length)return msg('Nothing to redo');UNDO.push(snapshot());restore(REDO.pop());msg('Redo');scheduleSave();}
 let saveT=0;function scheduleSave(){clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem('subdi-doc',snapshot());}catch(e){}},600);}
 
+/* ================= three.js scene ================= */
+const host=$('#view');
+const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+renderer.setClearColor(0xffffff,0);
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.VSMShadowMap;
+host.appendChild(renderer.domElement);
+const ov=document.createElement('canvas');ov.id='ov';host.appendChild(ov);
+const ctx=ov.getContext('2d');
+const scene=new THREE.Scene();
+const hemi=new THREE.HemisphereLight(0xf6f8ff,0x6d7380,0.62);scene.add(hemi);
+const keyL=new THREE.DirectionalLight(0xffffff,0.78);scene.add(keyL);scene.add(keyL.target);
+keyL.shadow.mapSize.set(2048,2048);keyL.shadow.radius=14;keyL.shadow.bias=-0.0006;
+const rimL=new THREE.DirectionalLight(0xdfe8ff,0.32);scene.add(rimL);scene.add(rimL.target);
+const fillL=new THREE.DirectionalLight(0xffffff,0);scene.add(fillL);scene.add(fillL.target);
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.ShadowMaterial({opacity:.16}));ground.receiveShadow=true;ground.visible=false;ground.renderOrder=-1;scene.add(ground);
+const CLEAN_MAT=new THREE.MeshStandardMaterial({color:0xf7f8fa,roughness:.92,metalness:0,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1});
+
 </script>
 
 </body></html>
