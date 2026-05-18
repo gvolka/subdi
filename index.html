@@ -422,7 +422,7 @@ host.appendChild(renderer.domElement);
 const ov=document.createElement('canvas');ov.id='ov';host.appendChild(ov);
 const ctx=ov.getContext('2d');
 const scene=new THREE.Scene();
-const hemi=new THREE.HemisphereLight(0xf6f8ff,0x6d7380,0.85);scene.add(hemi);
+const hemi=new THREE.HemisphereLight(0xf6f8ff,0x6d7380,0.62);scene.add(hemi);
 const keyL=new THREE.DirectionalLight(0xffffff,0.78);scene.add(keyL);scene.add(keyL.target);
 keyL.shadow.mapSize.set(2048,2048);keyL.shadow.radius=14;keyL.shadow.bias=-0.0006;
 const rimL=new THREE.DirectionalLight(0xdfe8ff,0.32);scene.add(rimL);scene.add(rimL.target);
