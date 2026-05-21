@@ -709,6 +709,7 @@ function pointInPoly(x,y,P){let ins=false;for(let i=0,j=P.length-1;i<P.length;j=
 
 /* ---------- transform drag ---------- */
 let DRAG=null;
+const SNAP_TEST=0.25; // snap test
 function softWeights(o,sel){const w=new Map();sel.forEach(v=>w.set(v,1));if(!S.soft)return w;const R=S.softR,sp=[...sel].map(v=>o.mesh.v[v]);
   o.mesh.v.forEach((p,i)=>{if(sel.has(i))return;let d=Infinity;for(const q of sp){const dd=vdist2(p,q);if(dd<d)d=dd;}d=Math.sqrt(d);if(d<R)w.set(i,0.5*(1+Math.cos(Math.PI*d/R)));});return w;}
 function collectItems(){
