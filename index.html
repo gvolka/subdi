@@ -788,6 +788,11 @@ function drawHandles(Hs,hot){
     else if(h.kind==='poly'){ctx.lineWidth=h.view?1.6:3;ctx.beginPath();h.pts.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.stroke();}
     else if(h.kind==='dot'){ctx.beginPath();ctx.arc(h.p[0],h.p[1],6.5,0,7);ctx.fillStyle=h.id===hot?'#ffb800':'#ffffff';ctx.fill();ctx.strokeStyle='rgba(0,0,0,.5)';ctx.lineWidth=1.2;ctx.stroke();}}
 }
+/* ================= Messages ================= */
+function msg(t){$('#msg').textContent=t||'';}
+function toast(t){const el=$('#toast');el.textContent=t;el.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove('show'),2000);msg(t);}
+const C3=(v,e,f)=>({v:v||new Set(),e:e||new Set(),f:f||new Set()});
+
 </script>
 
 </body></html>
