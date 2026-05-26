@@ -368,6 +368,44 @@ function primCone(r=1,h=2,n=8){
   const bot=[];for(let i=0;i<n;i++)bot.push(n-1-i);f.push(bot);return new Mesh(v,f);
 }
 
+/* ================= Topology operations ================= */
+function extrudeRegion(m,sel,dist){
+  const t=m.topo(),nmap=new Map(),nacc=new Map();
+  for(const fi of sel){const fn=m.faceNormal(fi);for(const v of m.f[fi]){if(!nmap.has(v)){nmap.set(v,m.v.length);m.v.push(m.v[v].slice());nacc.set(v,[0,0,0]);}nacc.set(v,vadd(nacc.get(v),fn));}}
+  const sides=[],newC=new Set(m.creases);
+  for(const fi of sel){const f=m.f[fi],n=f.length;for(let i=0;i<n;i++){const a=f[i],b=f[(i+1)%n];const tw=t.half.get(b+'>'+a);const border=tw===undefined||!sel.has(tw);
+    if(border)sides.push([a,b,nmap.get(b),nmap.get(a)]);
+    const k=ekey(a,b);if(m.creases.has(k)){newC.add(ekey(nmap.get(a),nmap.get(b)));if(!border)newC.delete(k);}}}
+  m.creases=newC;
+  for(const fi of sel)m.f[fi]=m.f[fi].map(v=>nmap.get(v));
+  for(const s of sides)m.f.push(s);
+  for(const [v,ni] of nmap){const n=vnorm(nacc.get(v));m.v[ni]=vadd(m.v[ni],vmul(n,dist));}
+  m.touch();
+}
+const Ops={
+  extrudeFaces(m,fset,dist,indiv){const faces=[...fset];if(!faces.length)return null;
+    (indiv?faces.map(f=>[f]):[faces]).forEach(g=>extrudeRegion(m,new Set(g),dist));compact(m);return new Set(faces);},
+  extrudeEdges(m,keys,dist){
+    const t=m.topo(),nmap=new Map(),dirs=new Map(),out=new Set(),todo=[];
+    for(const k of keys){const e=t.emap.get(k);if(e===undefined||t.eFaces[e].length!==1)continue;const [x,y]=eparse(k);
+      const fi=t.eFaces[e][0];const [a,b]=t.half.get(x+'>'+y)===fi?[x,y]:[y,x];
+      const d=vnorm(vcross(vsub(m.v[b],m.v[a]),m.faceNormal(fi)));
+      for(const v of [a,b]){if(!nmap.has(v)){nmap.set(v,m.v.length);m.v.push(m.v[v].slice());dirs.set(v,[0,0,0]);}dirs.set(v,vadd(dirs.get(v),d));}
+      todo.push([a,b]);}
+    if(!todo.length)return null;
+    for(const [a,b] of todo){m.f.push([b,a,nmap.get(a),nmap.get(b)]);out.add(ekey(nmap.get(a),nmap.get(b)));}
+    for(const [v,ni] of nmap)m.v[ni]=vadd(m.v[ni],vmul(vnorm(dirs.get(v)),dist));
+    m.touch();return out;},
+  inset(m,fset,amt){
+    for(const fi of fset){const f=m.f[fi],n=f.length,c=m.faceCenter(fi),nw=f.map(v=>{m.v.push(vlerp(c,m.v[v],amt));return m.v.length-1;});
+      m.f[fi]=nw;for(let i=0;i<n;i++){const j=(i+1)%n;m.f.push([f[i],f[j],nw[j],nw[i]]);}}
+    m.touch();return new Set(fset);},
+  poke(m,fset){const out=new Set();
+    for(const fi of fset){const f=m.f[fi],n=f.length;m.v.push(m.faceCenter(fi));const c=m.v.length-1;
+      m.f[fi]=[f[0],f[1],c];out.add(fi);for(let i=1;i<n;i++){m.f.push([f[i],f[(i+1)%n],c]);out.add(m.f.length-1);}}
+    m.touch();return out;},
+};
+
 /* ================= App state ================= */
 const $=s=>document.querySelector(s);
 const S={mode:'object',tool:'gumball',smooth:true,level:2,showCage:false,snap:false,grid:0.25,angle:15,sym:false,symAxis:0,
