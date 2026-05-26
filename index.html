@@ -397,7 +397,7 @@ const Ops={
     for(const [v,ni] of nmap)m.v[ni]=vadd(m.v[ni],vmul(vnorm(dirs.get(v)),dist));
     m.touch();return out;},
   inset(m,fset,amt){
-    for(const fi of fset){const f=m.f[fi],n=f.length,c=m.faceCenter(fi),nw=f.map(v=>{m.v.push(vlerp(m.v[v],c,amt*0.5));return m.v.length-1;});
+    for(const fi of fset){const f=m.f[fi],n=f.length,c=m.faceCenter(fi),nw=f.map(v=>{m.v.push(vlerp(m.v[v],c,amt));return m.v.length-1;});
       m.f[fi]=nw;for(let i=0;i<n;i++){const j=(i+1)%n;m.f.push([f[i],f[j],nw[j],nw[i]]);}}
     m.touch();return new Set(fset);},
   poke(m,fset){const out=new Set();
