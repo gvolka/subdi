@@ -404,6 +404,30 @@ const Ops={
     for(const fi of fset){const f=m.f[fi],n=f.length;m.v.push(m.faceCenter(fi));const c=m.v.length-1;
       m.f[fi]=[f[0],f[1],c];out.add(fi);for(let i=1;i<n;i++){m.f.push([f[i],f[(i+1)%n],c]);out.add(m.f.length-1);}}
     m.touch();return out;},
+  edgeRing(m,key){
+    const t=m.topo(),[x,y]=eparse(key),recs=[],seen=new Set();
+    const walk=(fi,a,b)=>{while(fi!==undefined&&!seen.has(fi)){const f=m.f[fi];if(f.length!==4)return false;const i=f.indexOf(a);if(f[(i+1)%4]!==b)return false;
+      const c=f[(i+2)%4],d=f[(i+3)%4];seen.add(fi);recs.push({fi,a,b,c,d});fi=t.half.get(d+'>'+c);a=d;b=c;}return fi!==undefined&&seen.has(fi);};
+    const f1=t.half.get(x+'>'+y),f2=t.half.get(y+'>'+x);
+    let closed=false;if(f1!==undefined)closed=walk(f1,x,y);if(!closed&&f2!==undefined)walk(f2,y,x);
+    return recs;},
+  ringKeys(m,key){const s=new Set([key]);for(const r of Ops.edgeRing(m,key)){s.add(ekey(r.a,r.b));s.add(ekey(r.c,r.d));}return s;},
+  loopKeys(m,key){
+    const t=m.topo(),res=new Set([key]),[a0,b0]=eparse(key);
+    const step=(a,b)=>{for(let g=0;g<100000;g++){const ei=t.emap.get(ekey(a,b));const fs=new Set(t.eFaces[ei]);const c=[];
+      for(const e of t.vEdges[b]){const [p,q]=t.edges[e];const o=p===b?q:p;if(o===a)continue;if(t.eFaces[e].some(f=>fs.has(f)))continue;c.push(o);}
+      const val=t.vEdges[b].length,bnd=t.vEdges[b].some(e=>t.eFaces[e].length===1);
+      if(c.length!==1||(!bnd&&val!==4)||(bnd&&val!==3))break;const k=ekey(b,c[0]);if(res.has(k))break;res.add(k);a=b;b=c[0];}};
+    step(a0,b0);step(b0,a0);return res;},
+  insertLoop(m,key){
+    const recs=Ops.edgeRing(m,key);if(!recs.length)return null;
+    const orig=m.f.length,mids=new Map(),ring=new Set(),out=new Set();
+    const mid=(a,b)=>{const k=ekey(a,b);let i=mids.get(k);if(i===undefined){i=m.v.length;m.v.push(vlerp(m.v[a],m.v[b],.5));mids.set(k,i);
+      if(m.creases.has(k)){m.creases.delete(k);m.creases.add(ekey(a,i));m.creases.add(ekey(i,b));}}return i;};
+    for(const r of recs){const p=mid(r.a,r.b),q=mid(r.c,r.d);ring.add(r.fi);m.f[r.fi]=[r.a,p,q,r.d];m.f.push([p,r.b,r.c,q]);out.add(ekey(p,q));}
+    for(let fi=0;fi<orig;fi++){if(ring.has(fi))continue;const f=m.f[fi],n=f.length,o=[];
+      for(let i=0;i<n;i++){const a=f[i],b=f[(i+1)%n];o.push(a);const k=ekey(a,b);if(mids.has(k))o.push(mids.get(k));}if(o.length!==n)m.f[fi]=o;}
+    m.touch();return out;},
 };
 
 /* ================= App state ================= */
