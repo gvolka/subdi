@@ -428,6 +428,21 @@ const Ops={
     for(let fi=0;fi<orig;fi++){if(ring.has(fi))continue;const f=m.f[fi],n=f.length,o=[];
       for(let i=0;i<n;i++){const a=f[i],b=f[(i+1)%n];o.push(a);const k=ekey(a,b);if(mids.has(k))o.push(mids.get(k));}if(o.length!==n)m.f[fi]=o;}
     m.touch();return out;},
+  deleteFaces(m,fset){m.f=m.f.filter((_,i)=>!fset.has(i));compact(m);return new Set();},
+  mergeGroups(m,groups){
+    const rep=Array.from({length:m.v.length},(_,i)=>i);const reps=[];
+    for(const g of groups){if(g.length<2)continue;let c=[0,0,0];for(const v of g)c=vadd(c,m.v[v]);m.v[g[0]]=vmul(c,1/g.length);for(const v of g)rep[v]=g[0];reps.push(g[0]);}
+    m.f=m.f.map(f=>f.map(i=>rep[i]));const nc=new Set();for(const k of m.creases){const [a,b]=eparse(k);if(rep[a]!==rep[b])nc.add(ekey(rep[a],rep[b]));}m.creases=nc;
+    cleanFaces(m);const map=compact(m);return new Set(reps.map(r=>map[r]).filter(x=>x>=0));},
+  unionGroups(n,pairs){const p=Array.from({length:n},(_,i)=>i);const fd=x=>{while(p[x]!==x){p[x]=p[p[x]];x=p[x];}return x;};
+    const used=new Set();for(const [a,b] of pairs){used.add(a);used.add(b);p[fd(a)]=fd(b);}
+    const g=new Map();for(const v of used){const r=fd(v);if(!g.has(r))g.set(r,[]);g.get(r).push(v);}return [...g.values()];},
+  weld(m,verts,tol){
+    const list=verts?[...verts]:m.v.map((_,i)=>i);const h=new Map(),key=p=>p.map(x=>Math.round(x/tol)).join(',');
+    for(const i of list){const k=key(m.v[i]);if(!h.has(k))h.set(k,[]);h.get(k).push(i);}
+    const pairs=[];for(const i of list){const b=m.v[i].map(x=>Math.round(x/tol));
+      for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++)for(let dz=-1;dz<=1;dz++){const l=h.get((b[0]+dx)+','+(b[1]+dy)+','+(b[2]+dz));if(l)for(const j of l)if(j>i&&vdist2(m.v[i],m.v[j])<=tol*tol)pairs.push([i,j]);}}
+    if(!pairs.length)return null;return Ops.mergeGroups(m,Ops.unionGroups(m.v.length,pairs));},
 };
 
 /* ================= App state ================= */
