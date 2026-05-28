@@ -443,7 +443,44 @@ const Ops={
     const pairs=[];for(const i of list){const b=m.v[i].map(x=>Math.round(x/tol));
       for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++)for(let dz=-1;dz<=1;dz++){const l=h.get((b[0]+dx)+','+(b[1]+dy)+','+(b[2]+dz));if(l)for(const j of l)if(j>i&&vdist2(m.v[i],m.v[j])<=tol*tol)pairs.push([i,j]);}}
     if(!pairs.length)return null;return Ops.mergeGroups(m,Ops.unionGroups(m.v.length,pairs));},
+  dissolveEdges(m,keys){
+    const touched=new Set();let did=false;
+    for(const k of keys){const [x,y]=eparse(k);const t=m.topo();const f1=t.half.get(x+'>'+y),f2=t.half.get(y+'>'+x);
+      if(f1===undefined||f2===undefined||f1===f2)continue;
+      const A=m.f[f1],B=m.f[f2];const ia=A.indexOf(y),ib=B.indexOf(x);
+      const ra=[...A.slice(ia),...A.slice(0,ia)],rb=[...B.slice(ib),...B.slice(0,ib)];// ra starts y ... ends x ; rb starts x ... ends y
+      const merged=[...ra,...rb.slice(1,-1)];
+      if(new Set(merged).size!==merged.length)continue;
+      m.f[f1]=merged;m.f.splice(f2,1);m.creases.delete(k);touched.add(x);touched.add(y);m.touch();did=true;}
+    if(!did)return null;
+    // remove valence-2 interior verts left behind
+    const t=m.topo();const rm=new Set();for(const v of touched){if(t.vEdges[v].length===2&&t.vFaces[v].length===2)rm.add(v);}
+    if(rm.size){m.f=m.f.map(f=>f.filter(v=>!rm.has(v)));}
+    cleanFaces(m);compact(m);return new Set();},
+  dissolveVerts(m,verts){
+    let t=m.topo();const del=new Set();const interior=[];
+    for(const v of verts){t.vFaces[v].forEach(f=>del.add(f));const bnd=t.vEdges[v].some(e=>t.eFaces[e].length===1);if(!bnd)interior.push(v);}
+    // capture outline loops of deleted interior regions
+    const nb=new Set();for(const v of interior)for(const e of t.vEdges[v]){const [a,b]=t.edges[e];nb.add(a===v?b:a);}
+    const oldB=new Set();for(const l of boundaryLoops(m))for(let i=0;i<l.length;i++)oldB.add(l[i]+'>'+l[(i+1)%l.length]);
+    m.f=m.f.filter((_,i)=>!del.has(i));m.touch();
+    const loops=boundaryLoops(m).filter(l=>l.some(v=>nb.has(v))&&!l.some((v,i)=>oldB.has(v+'>'+l[(i+1)%l.length])));
+    for(const l of loops){if(l.length>=3&&interior.length)m.f.push(l.slice().reverse());}
+    cleanFaces(m);compact(m);return new Set();},
+  fillHoles(m,keys){
+    const loops=boundaryLoops(m);const out=new Set();
+    for(const l of loops){let ok=!keys;if(keys){for(let i=0;i<l.length&&!ok;i++){if(keys.has(ekey(l[i],l[(i+1)%l.length])))ok=true;}}
+      if(ok){m.f.push(l.slice().reverse());out.add(m.f.length-1);}}
+    m.touch();return out.size?out:null;},
 };
+const boundarySetBefore=null;
+function boundaryLoops(m){
+  const t=m.topo(),next=new Map();
+  for(const [k] of t.half){const i=k.indexOf('>');const a=+k.slice(0,i),b=+k.slice(i+1);if(!t.half.has(b+'>'+a))next.set(a,b);}
+  const loops=[],used=new Set();
+  for(const [a] of next){if(used.has(a))continue;const l=[];let v=a,g=0;while(!used.has(v)&&next.has(v)&&g++<1e6){used.add(v);l.push(v);v=next.get(v);}if(v===a&&l.length>=3)loops.push(l);}
+  return loops;
+}
 
 /* ================= App state ================= */
 const $=s=>document.querySelector(s);
