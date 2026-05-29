@@ -472,6 +472,28 @@ const Ops={
     for(const l of loops){let ok=!keys;if(keys){for(let i=0;i<l.length&&!ok;i++){if(keys.has(ekey(l[i],l[(i+1)%l.length])))ok=true;}}
       if(ok){m.f.push(l.slice().reverse());out.add(m.f.length-1);}}
     m.touch();return out.size?out:null;},
+  bridgeLoops(m,p,q){ // p,q = face-like vertex cycles; boundary after removal has reversed orientation
+    const n=p.length;let best=0,bd=Infinity;
+    for(let off=0;off<n;off++){let s=0;for(let i=0;i<n;i++)s+=vdist2(m.v[p[i]],m.v[q[((off-i)%n+n)%n]]);if(s<bd){bd=s;best=off;}}
+    const out=new Set();for(let i=0;i<n;i++){const qa=q[((best-i-1)%n+n)%n],qb=q[((best-i)%n+n)%n];m.f.push([p[i],p[(i+1)%n],qa,qb]);out.add(m.f.length-1);}
+    return out;},
+  bridgeFaces(m,fset){const fs=[...fset];if(fs.length!==2)throw 'Select exactly two faces';const [a,b]=fs;const p=m.f[a],q=m.f[b];
+    if(p.length!==q.length)throw 'Faces need the same number of edges';
+    m.f=m.f.filter((_,i)=>i!==a&&i!==b);Ops.bridgeLoops(m,p,q);compact(m);return new Set();},
+  bridgeEdges(m,keys){
+    const t=m.topo(),next=new Map();
+    for(const k of keys){const [x,y]=eparse(k);if(t.half.has(x+'>'+y)&&!t.half.has(y+'>'+x))next.set(x,y);else if(t.half.has(y+'>'+x)&&!t.half.has(x+'>'+y))next.set(y,x);}
+    if(next.size<2)throw 'Select boundary edges on two open borders';
+    const prev=new Map();for(const [a,b] of next)prev.set(b,a);
+    const used=new Set(),chains=[];
+    for(const [a] of next){if(used.has(a)||prev.has(a))continue;const c=[a];used.add(a);let v=a;while(next.has(v)){v=next.get(v);c.push(v);if(used.has(v))break;used.add(v);}chains.push({c,closed:false});}
+    for(const [a] of next){if(used.has(a))continue;const c=[a];used.add(a);let v=next.get(a);while(v!==a&&!used.has(v)){c.push(v);used.add(v);v=next.get(v);}chains.push({c,closed:true});}
+    if(chains.length!==2)throw 'Selection must form exactly two edge chains';
+    const [A,B]=chains;
+    if(A.closed&&B.closed){if(A.c.length!==B.c.length)throw 'Loops need equal edge counts';const out=Ops.bridgeLoops(m,A.c.slice().reverse(),B.c.slice().reverse());m.touch();return new Set();}
+    if(A.closed||B.closed)throw 'Cannot bridge an open chain to a closed loop';
+    const a=A.c,c=B.c,n=a.length-1;if(c.length-1!==n)throw 'Chains need equal edge counts';
+    for(let i=0;i<n;i++)m.f.push([a[i+1],a[i],c[n-i],c[n-i-1]]);m.touch();return new Set();},
 };
 const boundarySetBefore=null;
 function boundaryLoops(m){
