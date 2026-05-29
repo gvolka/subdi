@@ -1112,6 +1112,16 @@ C('symmetrize','Symmetrize',()=>objOp(`Symmetrized across ${AX[S.symAxis]} = 0`,
 C('subdivide','Subdivide',()=>objOp('Subdivided control net',T=>T.forEach(o=>{Ops.subdivideCage(o.mesh);SEL.comps.delete(o.id);}),1,true),{alias:['subdividesubd'],avail:s=>s.objs>0||s.compObjs>0,why:'Select an object'});
 C('hide','Hide',()=>{const T=objTargets(false,true);pushUndo();T.forEach(o=>{o.hidden=true;});sanitizeSel();onSelChange();msg(`Hid ${T.length} object(s)`);},{key:'Ctrl+H',avail:s=>s.objs+s.crv>0,why:'Select objects'});
 C('showall','Show All',()=>{pushUndo();DOC.objects.forEach(o=>o.hidden=false);onSelChange();msg('All objects shown');},{alias:['show'],avail:()=>DOC.objects.some(o=>o.hidden),why:'Nothing is hidden'});
+C('loop','Select Loop',()=>selOp((m,c)=>{const r=new Set(c.e);c.e.forEach(k=>Ops.loopKeys(m,k).forEach(x=>r.add(x)));return C3(c.v,r,c.f);}),{key:'L',alias:['selloop'],avail:s=>s.e>0,why:'Select an edge'});
+C('ring','Select Ring',()=>selOp((m,c)=>{const r=new Set(c.e);c.e.forEach(k=>Ops.ringKeys(m,k).forEach(x=>r.add(x)));return C3(c.v,r,c.f);}),{alias:['selring'],avail:s=>s.e>0,why:'Select an edge'});
+C('grow','Grow Selection',()=>growShrink(true),{key:'>',alias:['selgrow'],avail:anySub,why:'Select sub-objects'});
+C('shrink','Shrink Selection',()=>growShrink(false),{key:'<',alias:['selshrink'],avail:anySub,why:'Select sub-objects'});
+C('invert','Invert Selection',invertSel,{key:'Ctrl+I',alias:['selinvert']});
+C('selall','Select All',selectAll,{key:'Ctrl+A',alias:['selectall']});
+C('selnone','Select None',()=>{selClear();onSelChange();},{key:'Esc',alias:['selectnone']});
+C('zs','Zoom Selected',()=>zoomBox(activeVp(),selBBox(true)),{key:'F',alias:['zoomselected','frame']});
+C('ze','Zoom Extents',()=>zoomBox(activeVp(),selBBox(false)),{alias:['zoomextents']});
+C('zea','Zoom Extents All',()=>VPS.forEach(v=>{if(v.rect)zoomBox(v,selBBox(false));}),{key:'A'});
 C('smooth','Smooth / Box Display',()=>{S.smooth=!S.smooth;DOC.objects.forEach(markDirty);refreshToolbar();msg(S.smooth?'Smooth SubD display':'Box (control net) display');},{key:'Tab',alias:['togglesubddisplay']});
 C('clean','Clean Display',()=>{const vp=activeVp();vp.display=vp.display==='clean'?'shaded':'clean';layoutLabels();refreshToolbar();requestRender();msg(vp.display==='clean'?'Clean display (arctic lighting)':'Shaded display');},{key:'K',alias:['arctic']});
 C('quad','4 Viewports',()=>{S.layout=S.layout==='quad'?'single':'quad';layout();refreshToolbar();},{alias:['4view','4views']});
