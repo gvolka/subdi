@@ -494,6 +494,31 @@ const Ops={
     if(A.closed||B.closed)throw 'Cannot bridge an open chain to a closed loop';
     const a=A.c,c=B.c,n=a.length-1;if(c.length-1!==n)throw 'Chains need equal edge counts';
     for(let i=0;i<n;i++)m.f.push([a[i+1],a[i],c[n-i],c[n-i-1]]);m.touch();return new Set();},
+  connect(m,verts){let did=false;const nf=m.f.length;
+    for(let fi=0;fi<nf;fi++){const f=m.f[fi],n=f.length;const idx=[];f.forEach((v,i)=>{if(verts.has(v))idx.push(i);});
+      if(idx.length<2)continue;let pr=null;
+      for(let x=0;x<idx.length&&!pr;x++)for(let y=x+1;y<idx.length&&!pr;y++){const i=idx[x],j=idx[y];if(j-i>1&&!(i===0&&j===n-1))pr=[i,j];}
+      if(!pr)continue;const [i,j]=pr;m.f[fi]=f.slice(i,j+1);m.f.push([...f.slice(j),...f.slice(0,i+1)]);did=true;}
+    m.touch();return did?new Set(verts):null;},
+  flip(m,fset){m.f.forEach((f,i)=>{if(!fset||fset.has(i))f.reverse();});m.touch();},
+  subdivideCage(m){const {P,sharp}=meshFlat(m);const r=ccSubdivide(P,m.f,sharp,null);const N=r.P.length/3;
+    m.v=[];for(let i=0;i<N;i++)m.v.push([r.P[i*3],r.P[i*3+1],r.P[i*3+2]]);m.f=r.F;m.creases=new Set();
+    if(r.sharp)for(const k of r.sharp)m.creases.add(ekey(Math.floor(k/N),k%N));m.touch();},
+  symmetrize(m,axis,tol){
+    let pos=0,neg=0;m.f.forEach((_,i)=>{const c=m.faceCenter(i)[axis];if(c>tol)pos++;else if(c<-tol)neg++;});const s=pos>=neg?1:-1;
+    m.f=m.f.filter((f,i)=>s*m.faceCenter(i)[axis]>-tol&&!f.every(v=>Math.abs(m.v[v][axis])<tol));compact(m);
+    m.v.forEach(p=>{if(Math.abs(p[axis])<tol*2)p[axis]=0;});
+    const n=m.v.length,mi=new Int32Array(n);
+    for(let i=0;i<n;i++){if(m.v[i][axis]===0)mi[i]=i;else{const q=m.v[i].slice();q[axis]=-q[axis];mi[i]=m.v.length;m.v.push(q);}}
+    const fl=m.f.length;for(let i=0;i<fl;i++)m.f.push(m.f[i].map(v=>mi[v]).reverse());
+    for(const k of [...m.creases]){const [a,b]=eparse(k);m.creases.add(ekey(mi[a],mi[b]));}
+    m.touch();},
+  components(m){const pairs=[];m.f.forEach(f=>{for(let i=1;i<f.length;i++)pairs.push([f[0],f[i]]);});
+    const groups=Ops.unionGroups(m.v.length,pairs);const vg=new Map();groups.forEach((g,i)=>g.forEach(v=>vg.set(v,i)));
+    const out=groups.map(()=>[]);m.f.forEach((f,i)=>out[vg.get(f[0])].push(i));return out.filter(x=>x.length);},
+  subMesh(m,faces){const map=new Map(),v=[],f=[];for(const fi of faces){f.push(m.f[fi].map(i=>{if(!map.has(i)){map.set(i,v.length);v.push(m.v[i].slice());}return map.get(i);}));}
+    const c=[];for(const k of m.creases){const [a,b]=eparse(k);if(map.has(a)&&map.has(b))c.push(ekey(map.get(a),map.get(b)));}const r=new Mesh(v,f,c);pruneCreases(r);return r;},
+  join(meshes){const r=new Mesh();for(const m of meshes){const o=r.v.length;m.v.forEach(p=>r.v.push(p.slice()));m.f.forEach(f=>r.f.push(f.map(i=>i+o)));for(const k of m.creases){const [a,b]=eparse(k);r.creases.add(ekey(a+o,b+o));}}return r;},
 };
 const boundarySetBefore=null;
 function boundaryLoops(m){
@@ -502,6 +527,15 @@ function boundaryLoops(m){
   const loops=[],used=new Set();
   for(const [a] of next){if(used.has(a))continue;const l=[];let v=a,g=0;while(!used.has(v)&&next.has(v)&&g++<1e6){used.add(v);l.push(v);v=next.get(v);}if(v===a&&l.length>=3)loops.push(l);}
   return loops;
+}
+function mirrorMap(m,axis,tol){
+  const h=new Map(),key=b=>b.join(',');
+  m.v.forEach((p,i)=>{const k=key(p.map(x=>Math.round(x/tol)));if(!h.has(k))h.set(k,[]);h.get(k).push(i);});
+  const mi=new Int32Array(m.v.length).fill(-1);
+  m.v.forEach((p,i)=>{const q=p.slice();q[axis]=-q[axis];const b=q.map(x=>Math.round(x/tol));let best=-1,bd=tol*tol*2.25;
+    for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++)for(let dz=-1;dz<=1;dz++){const l=h.get((b[0]+dx)+','+(b[1]+dy)+','+(b[2]+dz));if(l)for(const j of l){const d=vdist2(m.v[j],q);if(d<bd){bd=d;best=j;}}}
+    mi[i]=best;});
+  return mi;
 }
 
 /* ================= App state ================= */
