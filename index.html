@@ -1242,6 +1242,16 @@ window.addEventListener('keydown',e=>{
   }
 });
 
+/* ================= Tooltips (labels + shortcuts only on hover) ================= */
+const tipEl=$('#tip');let tipFor=null,tipT=0;
+function showTip(el){const t=el.dataset.tip;if(!t)return;const k=el.dataset.key;tipEl.innerHTML='';const s=document.createElement('span');s.textContent=t;tipEl.append(s);
+  if(k){const kb=document.createElement('kbd');kb.textContent=k;tipEl.append(kb);}tipEl.hidden=false;
+  const r=el.getBoundingClientRect(),w=tipEl.offsetWidth,h=tipEl.offsetHeight;let top=r.bottom+8;if(top+h>innerHeight-8)top=r.top-h-8;
+  tipEl.style.left=clamp(r.left+r.width/2-w/2,8,innerWidth-w-8)+'px';tipEl.style.top=top+'px';}
+function hideTip(){clearTimeout(tipT);tipEl.hidden=true;tipFor=null;}
+document.addEventListener('mouseover',e=>{const el=e.target.closest&&e.target.closest('[data-tip]');if(el===tipFor)return;hideTip();if(!el)return;tipFor=el;tipT=setTimeout(()=>showTip(el),350);});
+document.addEventListener('pointerdown',hideTip,true);
+
 /* ================= UI: icons, toolbar ================= */
 const IC={
   file:'<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>',
