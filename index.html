@@ -583,7 +583,7 @@ function fbxName(n,cls){const a=new TextEncoder().encode(n),r=new Uint8Array(a.l
 function writeFBX(list){ // list: [{name,P,F,N(per-corner normals)}]
   const P70=ps=>FN('Properties70',[],ps.map(p=>FN('P',p)));
   const gs=P70([[['S','UpAxis'],['S','int'],['S','Integer'],['S',''],['I',2]],[['S','UpAxisSign'],['S','int'],['S','Integer'],['S',''],['I',1]],
-    [['S','FrontAxis'],['S','int'],['S','Integer'],['S',''],['I',1]],[['S','FrontAxisSign'],['S','int'],['S','Integer'],['S',''],['I',1]],
+    [['S','FrontAxis'],['S','int'],['S','Integer'],['S',''],['I',1]],[['S','FrontAxisSign'],['S','int'],['S','Integer'],['S',''],['I',-1]],
     [['S','CoordAxis'],['S','int'],['S','Integer'],['S',''],['I',0]],[['S','CoordAxisSign'],['S','int'],['S','Integer'],['S',''],['I',1]],
     [['S','OriginalUpAxis'],['S','int'],['S','Integer'],['S',''],['I',2]],[['S','OriginalUpAxisSign'],['S','int'],['S','Integer'],['S',''],['I',1]],
     [['S','UnitScaleFactor'],['S','double'],['S','Number'],['S',''],['D',1]],[['S','OriginalUnitScaleFactor'],['S','double'],['S','Number'],['S',''],['D',1]]]);
