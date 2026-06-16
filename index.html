@@ -610,7 +610,7 @@ function writeFBX(list){ // list: [{name,P,F,N(per-corner normals)}]
 }
 function cornerNormals(P,F){const nv=P.length/3,VN=new Float64Array(nv*3);
   for(const f of F){const pts=f.map(i=>[P[i*3],P[i*3+1],P[i*3+2]]);const n=newell(pts);for(const v of f){VN[v*3]+=n[0];VN[v*3+1]+=n[1];VN[v*3+2]+=n[2];}}
-  const out=[];for(const f of F)for(const v of f){const n=[VN[v*3],VN[v*3+1],VN[v*3+2]];out.push(n[0],n[1],n[2]);}return out;}
+  const out=[];for(const f of F)for(const v of f){const n=vnorm([VN[v*3],VN[v*3+1],VN[v*3+2]]);out.push(n[0],n[1],n[2]);}return out;}
 function writeSTL(list){let n=0;for(const g of list)for(const f of g.F)n+=f.length-2;const b=new ArrayBuffer(84+n*50),d=new DataView(b);
   new TextEncoder().encode('SubDi binary STL').forEach((c,i)=>d.setUint8(i,c));d.setUint32(80,n,true);let o=84;
   for(const g of list){const P=g.P,p=i=>[P[i*3],P[i*3+1],P[i*3+2]];for(const f of g.F)for(let k=1;k<f.length-1;k++){const a=p(f[0]),b2=p(f[k]),c=p(f[k+1]);const nn=vnorm(vcross(vsub(b2,a),vsub(c,a)));
