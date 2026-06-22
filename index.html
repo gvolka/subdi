@@ -1551,6 +1551,14 @@ function refreshProps(){
   $('#p-sym').onchange=e=>{S.symAxis=+e.target.value;refreshToolbar();};
 }
 
+/* ================= Files ================= */
+function pickFile(accept,cb){const inp=$('#fileIn');inp.value='';inp.accept=accept;inp.onchange=()=>{const f=inp.files[0];if(f)cb(f);};inp.click();}
+async function saveFile(filename,data){
+  try{if(window.claude&&window.claude.use){const dl=await window.claude.use('downloads');if(dl){await dl.save({filename,data});toast('Saved '+filename);return;}}}
+  catch(e){if(e&&e.code==='declined'){toast('Download cancelled');return;}if(e&&e.code&&!['unavailable','not_granted','capability_disabled','capability_removed'].includes(e.code)){toast('Could not save: '+(e.message||e.code));return;}}
+  const url=URL.createObjectURL(data instanceof Blob?data:new Blob([data]));const a=document.createElement('a');a.href=url;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),3000);toast('Saved '+filename);}
+function saveProject(){const d=JSON.parse(snapshot());d.app='subdi';d.version=2;saveFile('model.subd.json',JSON.stringify(d));}
+function openProject(txt){try{const d=JSON.parse(txt);if(!d.objects||!d.layers)throw 0;pushUndo();restore(JSON.stringify(d),false);S.mode='object';refreshAll();VPS.forEach(v=>{if(v.rect)zoomBox(v,selBBox(false));});toast('Project opened');}catch(e){toast('That file is not a SubDi project');}}
 function loadScript(src){return new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=()=>rej(new Error('Could not load the FBX reader'));document.head.appendChild(s);});}
 async function ensureFBX(){if(THREE.FBXLoader)return;if(typeof fflate==='undefined')await loadScript('https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/libs/fflate.min.js');await loadScript('https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/FBXLoader.js');}
 const DENSE=10000;
@@ -1582,6 +1590,31 @@ async function importFile(file){
         const nf=made.reduce((a,o)=>a+o.mesh.f.length,0);toast(`Imported ${made.length} SubD object${made.length>1?'s':''} · ${nf.toLocaleString()} faces`);}
         catch(e){UNDO.pop();toast('Could not convert '+name);console.error(e);}},30);};});
 }
+function exportList(scope,level){const T=scope==='sel'?objTargets(true):DOC.objects.filter(o=>isVisible(o)&&isSub(o));
+  return T.map(o=>{let P,F;if(level>0){const r=subdivideLevels(o.mesh,level);P=r.P;F=r.F;}else{P=meshFlat(o.mesh).P;F=o.mesh.f;}return {name:o.name.replace(/[^\w\-]+/g,'_'),P,F};});}
+function openExportDialog(){
+  if(!DOC.objects.some(o=>isVisible(o)&&isSub(o)))return toast('No SubD to download');
+  const hasSel=objTargets(true).length>0;
+  openDialog(`<h3>Download</h3><p>Exports the SubD as a polygon mesh. Higher smooth levels follow the limit surface more closely.</p>
+    <div class="dlab">Format</div><div class="opts">${['OBJ','FBX','STL'].map((f,i)=>`<label><input type="radio" name="x-fmt" value="${f.toLowerCase()}" ${i===0?'checked':''}>${f}</label>`).join('')}</div>
+    <div class="dlab">Smooth level</div><div class="opts">${[0,1,2,3,4].map(l=>`<label><input type="radio" name="x-lvl" value="${l}" ${l===4?'checked':''}>${l===0?'Net':l}</label>`).join('')}</div>
+    <div class="dlab">Objects</div><div class="opts"><label><input type="radio" name="x-scope" value="sel" ${hasSel?'checked':''} ${hasSel?'':'disabled'}>Selected</label><label><input type="radio" name="x-scope" value="all" ${hasSel?'':'checked'}>All visible</label></div>
+    <div class="note" id="x-note"></div>
+    <div class="drow"><button class="btn" id="x-cancel">Cancel</button><button class="btn primary" id="x-go">Download</button></div>`,d=>{
+    const val=n=>d.querySelector(`input[name=${n}]:checked`).value;
+    const upd=()=>{const fmt=val('x-fmt'),lvl=+val('x-lvl'),T=val('x-scope')==='sel'?objTargets(true):DOC.objects.filter(o=>isVisible(o)&&isSub(o));
+      let n=0;for(const o of T){if(lvl===0)n+=fmt==='stl'?o.mesh.f.reduce((a,f)=>a+f.length-2,0):o.mesh.f.length;else{const q=o.mesh.f.reduce((a,f)=>a+f.length,0)*Math.pow(4,lvl-1);n+=fmt==='stl'?q*2:q;}}
+      d.querySelector('#x-note').textContent=`${T.length} object${T.length>1?'s':''} · about ${n.toLocaleString()} ${fmt==='stl'?'triangles':'faces'}. Saved as subdi-model-${fmt}.zip containing subdi-model.${fmt} (${fmt==='stl'?'binary':fmt==='fbx'?'binary FBX 7.4, Z-up':'Z-up'}).`;};
+    d.querySelectorAll('input').forEach(i=>i.onchange=upd);upd();
+    d.querySelector('#x-cancel').onclick=closeDialog;
+    d.querySelector('#x-go').onclick=()=>{const fmt=val('x-fmt'),lvl=+val('x-lvl'),scope=val('x-scope');closeDialog();
+      const L=exportList(scope,lvl);let file;
+      if(fmt==='obj'){let s='# SubDi export\n',off=0;for(const g of L){s+=meshToOBJ(g.name,g.P,g.F,off);off+=g.P.length/3;}file={name:'subdi-model.obj',text:s};}
+      else if(fmt==='fbx'){file={name:'subdi-model.fbx',data:writeFBX(L.map(g=>({...g,N:cornerNormals(g.P,g.F)})))};}
+      else file={name:'subdi-model.stl',data:writeSTL(L)};
+      saveFile(`subdi-model-${fmt}.zip`,makeZip([file]));};});
+}
+
 </script>
 
 </body></html>
