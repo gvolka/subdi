@@ -561,6 +561,36 @@ function makeZip(files){ // [{name, text|data}] stored
   return new Blob([...parts,...cen,new Uint8Array(e.buffer)],{type:'application/zip'});
 }
 
+/* ================= Mesh import helpers ================= */
+function parseSTL(buf){
+  const dv=new DataView(buf);const pos=[];
+  if(buf.byteLength>=84){const n=dv.getUint32(80,true);if(84+n*50===buf.byteLength){for(let i=0;i<n;i++){const o=84+i*50+12;for(let k=0;k<9;k++)pos.push(dv.getFloat32(o+k*4,true));}return new Float32Array(pos);}}
+  const txt=new TextDecoder().decode(buf);const re=/vertex\s+([-+\d.eE]+)\s+([-+\d.eE]+)\s+([-+\d.eE]+)/g;let m;while((m=re.exec(txt)))pos.push(+m[1],+m[2],+m[3]);
+  return new Float32Array(pos);
+}
+function meshFromTris(pos){
+  const n=pos.length/3;let mn=[Infinity,Infinity,Infinity],mx=[-Infinity,-Infinity,-Infinity];
+  for(let i=0;i<n;i++)for(let k=0;k<3;k++){const x=pos[i*3+k];if(x<mn[k])mn[k]=x;if(x>mx[k])mx[k]=x;}
+  const tol=Math.max(vlen(vsub(mx,mn))*1e-6,1e-9);const h=new Map(),v=[],f=[];
+  const id=i=>{const p=[pos[i*3],pos[i*3+1],pos[i*3+2]];const k=p.map(x=>Math.round(x/tol)).join(',');let j=h.get(k);if(j===undefined){j=v.length;h.set(k,j);v.push(p);}return j;};
+  for(let t=0;t<n/3;t++){const a=id(t*3),b=id(t*3+1),c=id(t*3+2);if(a!==b&&b!==c&&a!==c)f.push([a,b,c]);}
+  const m=new Mesh(v,f);dedupeFaces(m);cleanFaces(m);compact(m);return m;
+}
+function dedupeFaces(m){const seen=new Set();m.f=m.f.filter(f=>{const k=[...f].sort((a,b)=>a-b).join(',');if(seen.has(k))return false;seen.add(k);return true;});m.touch();}
+function quadify(m){
+  const t=m.topo(),cands=[];
+  t.edges.forEach(([a,b],e)=>{const fs=t.eFaces[e];if(fs.length!==2)return;const A=t.half.get(a+'>'+b),B=t.half.get(b+'>'+a);if(A===undefined||B===undefined||A===B)return;
+    if(m.f[A].length!==3||m.f[B].length!==3)return;const fa=m.f[A],fb=m.f[B],ia=fa.indexOf(b),ib=fb.indexOf(a);
+    const q=[...fa.slice(ia),...fa.slice(0,ia),...[...fb.slice(ib),...fb.slice(0,ib)].slice(1,-1)];if(new Set(q).size!==4)return;
+    const n1=m.faceNormal(A),n2=m.faceNormal(B),flat=vdot(n1,n2);if(flat<0.8)return;const n=vnorm(vadd(n1,n2));let dev=0;
+    for(let i=0;i<4;i++){const c=m.v[q[i]],nx=vsub(m.v[q[(i+1)%4]],c),pv=vsub(m.v[q[(i+3)%4]],c);if(vdot(vcross(nx,pv),n)<=0)return;
+      const ang=Math.acos(clamp(vdot(vnorm(nx),vnorm(pv)),-1,1))/D2R;dev=Math.max(dev,Math.abs(ang-90));}
+    cands.push({A,B,q,score:flat-dev/90});});
+  cands.sort((x,y)=>y.score-x.score);const used=new Set(),rm=new Set();
+  for(const c of cands){if(used.has(c.A)||used.has(c.B))continue;used.add(c.A);used.add(c.B);m.f[c.A]=c.q;rm.add(c.B);}
+  m.f=m.f.filter((_,i)=>!rm.has(i));m.touch();return m;
+}
+
 /* ================= Binary FBX 7.4 writer ================= */
 class BW{constructor(){this.b=new Uint8Array(1<<16);this.d=new DataView(this.b.buffer);this.o=0;}
   need(n){if(this.o+n<=this.b.length)return;let l=this.b.length;while(this.o+n>l)l*=2;const nb=new Uint8Array(l);nb.set(this.b);this.b=nb;this.d=new DataView(nb.buffer);}
@@ -1521,6 +1551,37 @@ function refreshProps(){
   $('#p-sym').onchange=e=>{S.symAxis=+e.target.value;refreshToolbar();};
 }
 
+function loadScript(src){return new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=()=>rej(new Error('Could not load the FBX reader'));document.head.appendChild(s);});}
+async function ensureFBX(){if(THREE.FBXLoader)return;if(typeof fflate==='undefined')await loadScript('https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/libs/fflate.min.js');await loadScript('https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/FBXLoader.js');}
+const DENSE=10000;
+async function importFile(file){
+  const name=file.name,ext=(name.split('.').pop()||'').toLowerCase(),base=name.replace(/\.[^.]+$/,'');let parts=[];
+  msg('Reading '+name+'…');
+  try{
+    if(ext==='obj'){const m=parseOBJ(await file.text());parts=[{name:base,make:()=>quadify(m),faces:m.f.length,src:m}];}
+    else if(ext==='stl'){const tris=parseSTL(await file.arrayBuffer());parts=[{name:base,tris,faces:tris.length/9}];}
+    else if(ext==='fbx'){const buf=await file.arrayBuffer();await ensureFBX();const grp=new THREE.FBXLoader().parse(buf,'');grp.updateMatrixWorld(true);const v=new THREE.Vector3();
+      grp.traverse(ch=>{if(!ch.isMesh||!ch.geometry||!ch.geometry.attributes.position)return;const g=ch.geometry,pos=g.attributes.position,idx=g.index,arr=[];
+        const get=i=>{v.fromBufferAttribute(pos,i).applyMatrix4(ch.matrixWorld);arr.push(v.x,v.y,v.z);};if(idx)for(let i=0;i<idx.count;i++)get(idx.getX(i));else for(let i=0;i<pos.count;i++)get(i);
+        parts.push({name:ch.name||base,tris:new Float32Array(arr),faces:arr.length/9});});
+      {const hd=new TextDecoder().decode(new Uint8Array(buf.slice(0,Math.min(buf.byteLength,4096))));parts.yup=!(hd.includes('SubDi')||hd.includes('Glasswork'));}}
+    else throw 'Use an .obj, .fbx or .stl file';
+    if(!parts.length)throw 'No meshes found in '+name;
+  }catch(e){toast(typeof e==='string'?e:'Could not read '+name);console.error(e);return;}
+  const total=parts.reduce((a,p)=>a+p.faces,0),dense=total>DENSE;
+  openDialog(`<h3>Import ${escapeHtml(name)}</h3>
+    <p>${parts.length} mesh${parts.length>1?'es':''} · ${total.toLocaleString()} ${ext==='obj'?'polygons':'triangles'}. Triangles are paired into quads and the result becomes the SubD control net on layer “${escapeHtml(layerOf({layer:DOC.current}).name)}”.</p>
+    ${dense?`<p style="color:#b4541a"><b>This mesh is dense.</b> SubD editing is designed for light control nets (under ${DENSE.toLocaleString()} faces). Importing ${total.toLocaleString()} faces may be slow and the smooth surface will be very heavy. Continue anyway?</p>`:''}
+    <label class="dchk"><input type="checkbox" id="i-yup" ${parts.yup?'checked':''}> Source is Y-up (rotate to Rhino's Z-up)</label>
+    <div class="drow"><button class="btn" id="i-cancel">Cancel</button><button class="btn primary" id="i-go">${dense?'Import anyway':'Import'}</button></div>`,d=>{
+    d.querySelector('#i-cancel').onclick=()=>{closeDialog();msg('Import cancelled');};
+    d.querySelector('#i-go').onclick=()=>{const yup=d.querySelector('#i-yup').checked;closeDialog();msg('Converting to SubD…');
+      setTimeout(()=>{try{pushUndo();const made=[];
+        for(const p of parts){const m=p.tris?quadify(meshFromTris(p.tris)):p.make();if(yup)m.v=m.v.map(([x,y,z])=>[x,-z,y]);m.touch();if(m.f.length)made.push(addObject(m,p.name));}
+        if(!made.length)throw 0;if(S.mode!=='object')setMode('object');selClear();made.forEach(o=>SEL.objs.add(o.id));onSelChange();refreshLayers();zoomBox(activeVp(),selBBox(true));
+        const nf=made.reduce((a,o)=>a+o.mesh.f.length,0);toast(`Imported ${made.length} SubD object${made.length>1?'s':''} · ${nf.toLocaleString()} faces`);}
+        catch(e){UNDO.pop();toast('Could not convert '+name);console.error(e);}},30);};});
+}
 </script>
 
 </body></html>
