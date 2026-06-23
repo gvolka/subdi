@@ -653,7 +653,7 @@ function sampleCurve(P,closed,seg=16){
   const get=i=>{if(closed)return P[((i%n)+n)%n];if(i<0)return vsub(vmul(P[0],2),P[1]);if(i>=n)return vsub(vmul(P[n-1],2),P[n-2]);return P[i];};
   const spans=closed?n:n-1;
   for(let s=0;s<spans;s++){const p0=get(s-1),p1=get(s),p2=get(s+1),p3=get(s+2);
-    const t01=Math.pow(Math.max(vlen(vsub(p1,p0)),1e-9),.5),t12=Math.pow(Math.max(vlen(vsub(p2,p1)),1e-9),.5),t23=Math.pow(Math.max(vlen(vsub(p3,p2)),1e-9),.5);
+    const t01=Math.pow(Math.max(vlen(vsub(p1,p0)),1e-9),.25),t12=Math.pow(Math.max(vlen(vsub(p2,p1)),1e-9),.25),t23=Math.pow(Math.max(vlen(vsub(p3,p2)),1e-9),.25);
     const m1=vmul(vadd(vsub(vmul(vsub(p1,p0),1/t01),vmul(vsub(p2,p0),1/(t01+t12))),vmul(vsub(p2,p1),1/t12)),t12);
     const m2=vmul(vadd(vsub(vmul(vsub(p2,p1),1/t12),vmul(vsub(p3,p1),1/(t12+t23))),vmul(vsub(p3,p2),1/t23)),t12);
     for(let k=0;k<seg;k++){const t=k/seg,t2=t*t,t3=t2*t;const h00=2*t3-3*t2+1,h10=t3-2*t2+t,h01=-2*t3+3*t2,h11=t3-t2;
