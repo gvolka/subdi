@@ -697,6 +697,40 @@ const CurveOps={
     return m;},
 };
 
+/* ================= More SubD ops (Rhino-style) ================= */
+Object.assign(Ops,{
+  splitEdge(m,a,b,t){const v=m.v.length;m.v.push(vlerp(m.v[a],m.v[b],t));
+    for(const f of m.f){const n=f.length;for(let i=0;i<n;i++){const x=f[i],y=f[(i+1)%n];if((x===a&&y===b)||(x===b&&y===a)){f.splice(i+1,0,v);break;}}}
+    const k=ekey(a,b);if(m.creases.has(k)){m.creases.delete(k);m.creases.add(ekey(a,v));m.creases.add(ekey(v,b));}m.touch();return v;},
+  splitFaceBetween(m,u,w){for(let fi=0;fi<m.f.length;fi++){const f=m.f[fi],n=f.length,i0=f.indexOf(u),j0=f.indexOf(w);if(i0<0||j0<0)continue;
+      const i=Math.min(i0,j0),j=Math.max(i0,j0);if(j-i<=1||(i===0&&j===n-1))return false;m.f[fi]=f.slice(i,j+1);m.f.push([...f.slice(j),...f.slice(0,i+1)]);m.touch();return true;}return false;},
+  mergeFaces(m,fset){const t=m.topo(),keys=new Set();t.edges.forEach(([a,b],e)=>{const fs=t.eFaces[e];if(fs.length===2&&fset.has(fs[0])&&fset.has(fs[1]))keys.add(ekey(a,b));});
+    if(!keys.size)throw 'Select adjacent faces to merge';return Ops.dissolveEdges(m,keys);},
+  edgeChains(m,keys){const t=m.topo(),next=new Map();
+    for(const k of keys){const [x,y]=eparse(k);if(t.half.has(x+'>'+y)&&!t.half.has(y+'>'+x))next.set(x,y);else if(t.half.has(y+'>'+x)&&!t.half.has(x+'>'+y))next.set(y,x);}
+    const prev=new Map();for(const [a,b] of next)prev.set(b,a);const used=new Set(),chains=[];
+    for(const [a] of next){if(used.has(a)||prev.has(a))continue;const c=[a];used.add(a);let v=a;while(next.has(v)){v=next.get(v);c.push(v);if(used.has(v))break;used.add(v);}chains.push({c,closed:false});}
+    for(const [a] of next){if(used.has(a))continue;const c=[a];used.add(a);let v=next.get(a);while(v!==a&&!used.has(v)){c.push(v);used.add(v);v=next.get(v);}chains.push({c,closed:true});}
+    return chains;},
+  stitchEdges(m,keys){const ch=Ops.edgeChains(m,keys);if(ch.length!==2)throw 'Select open edges forming two chains';const [A,B]=ch;
+    if(A.c.length!==B.c.length||A.closed!==B.closed)throw 'Both chains need the same number of edges';const n=A.c.length;let best=null,bd=Infinity;
+    for(const rev of [false,true]){const b=rev?B.c.slice().reverse():B.c;for(let o=0;o<(A.closed?n:1);o++){let d=0;for(let i=0;i<n;i++)d+=vdist2(m.v[A.c[i]],m.v[b[(i+o)%n]]);if(d<bd){bd=d;best=A.c.map((v,i)=>[v,b[(i+o)%n]]);}}}
+    return Ops.mergeGroups(m,best);},
+  offsetMesh(m,d,solid){
+    const n=m.v.length,N=m.v.map((_,i)=>m.vertNormal(i));const O=m.v.map((p,i)=>vadd(p,vmul(N[i],d)));
+    if(!solid){const r=new Mesh(O,m.f.map(f=>f.slice()),[...m.creases]);return r;}
+    const v=[...m.v.map(p=>p.slice()),...O],f=[...m.f.map(x=>x.slice().reverse()),...m.f.map(x=>x.map(i=>i+n))];
+    const t=m.topo();for(const [k] of t.half){const i=k.indexOf('>'),a=+k.slice(0,i),b=+k.slice(i+1);if(!t.half.has(b+'>'+a))f.push([a,b,b+n,a+n]);}
+    const c=[];for(const k of m.creases){const [a,b]=eparse(k);c.push(k,ekey(a+n,b+n));}
+    const r=new Mesh(v,f,c);if(d<0)Ops.flip(r,null);return r;},
+  explodePieces(m){ // Rhino-style: split at creases; with no creases, every face becomes its own SubD
+    if(!m.creases.size)return m.f.map((_,i)=>[i]);
+    const t=m.topo(),pairs=[];t.edges.forEach(([a,b],e)=>{const fs=t.eFaces[e];if(fs.length===2&&!m.creases.has(ekey(a,b)))pairs.push([fs[0],fs[1]]);});
+    const g=Ops.unionGroups(m.f.length,pairs),seen=new Set(),out=g.map(x=>{x.forEach(i=>seen.add(i));return x;});m.f.forEach((_,i)=>{if(!seen.has(i))out.push([i]);});return out;},
+  joinWeld(meshes,tol){const r=Ops.join(meshes);const t=r.topo(),bv=new Set();t.edges.forEach(([a,b],e)=>{if(t.eFaces[e].length===1){bv.add(a);bv.add(b);}});
+    const before=r.v.length;if(bv.size)Ops.weld(r,bv,tol);return {mesh:r,welded:before-r.v.length};},
+  mirrorPoints(pts,axis,c){return pts.map(p=>{const q=p.slice();q[axis]=2*c[axis]-q[axis];return q;});},
+});
 /* ================= App state ================= */
 const $=s=>document.querySelector(s);
 const S={mode:'object',tool:'gumball',smooth:true,level:2,showCage:false,snap:false,grid:0.25,angle:15,sym:false,symAxis:0,
