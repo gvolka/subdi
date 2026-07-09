@@ -16,6 +16,8 @@ A small SubD modeller that runs in the browser. You push and pull a low poly con
 
 ## How to run
 
-Theres nothing to install. Open `index.html` in a browser and start modelling.
+There's nothing to install or build. Open `index.html` in a recent browser (Chrome, Edge, Firefox or Safari) and start modelling.
 
-three.js r128 is loaded from a CDN so you need to be online the first time.
+three.js r128 is loaded from cdnjs, so you need to be online when the page loads. The FBX importer is only fetched the first time you import an FBX file.
+
+The first time it opens SubDi loads an example model, an organic stadium. `Ctrl+Z` takes you back to the starter scene. You can open it again any time with `index.html#stadium`.
