@@ -21,3 +21,19 @@ There's nothing to install or build. Open `index.html` in a recent browser (Chro
 three.js r128 is loaded from cdnjs, so you need to be online when the page loads. The FBX importer is only fetched the first time you import an FBX file.
 
 The first time it opens SubDi loads an example model, an organic stadium. `Ctrl+Z` takes you back to the starter scene. You can open it again any time with `index.html#stadium`.
+
+## Navigating the viewports
+
+Navigation works like Rhino.
+
+- **Right-drag** rotates the perspective view and pans the flat views
+- **Shift + right-drag** pans
+- **Ctrl + right-drag** zooms
+- **Ctrl + Shift + right-drag** rotates any view, even Top or Front
+- **Wheel** zooms at the cursor
+- **Middle-drag** pans
+- **Arrows** rotate or pan, **PgUp / PgDn** zoom
+- **Home / End** undo and redo view changes
+- **F** zooms to the selection, **A** zooms to everything in all viewports
+
+Click a viewport's label for its menu, where you can switch the view and the display mode (shaded, clean, ghosted, wireframe or x-ray). `K` toggles the clean display.
