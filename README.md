@@ -37,3 +37,17 @@ Navigation works like Rhino.
 - **F** zooms to the selection, **A** zooms to everything in all viewports
 
 Click a viewport's label for its menu, where you can switch the view and the display mode (shaded, clean, ghosted, wireframe or x-ray). `K` toggles the clean display.
+
+## Selecting
+
+Use `1 2 3 4` (or F8 to F11) to pick objects, points, edges or faces.
+
+- **Click** selects whatever the pick mode allows
+- **Shift + click** adds, **Ctrl + click** removes
+- **Drag left to right** is a window selection, only things fully inside get picked
+- **Drag right to left** is a crossing selection, anything touching the box gets picked
+- **Ctrl + Shift + click** picks the nearest point, edge or face in any mode, so you rarely need to switch modes
+- **Double-click an edge** selects its edge loop
+- **> and <** grow and shrink the selection
+
+Loop, Ring, Grow, Shrink and Invert are also in the selection bar on the right.
