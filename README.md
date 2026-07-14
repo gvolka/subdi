@@ -51,3 +51,23 @@ Use `1 2 3 4` (or F8 to F11) to pick objects, points, edges or faces.
 - **> and <** grow and shrink the selection
 
 Loop, Ring, Grow, Shrink and Invert are also in the selection bar on the right.
+
+## Editing tools
+
+All tools are in the ribbon at the top. Hover a button to see what it does and its shortcut.
+
+- **Extrude** pulls out faces or open edges (`Ctrl+E`)
+- **Inset** shrinks faces inward and adds a ring around them
+- **SubD (poke)** splits a face into quads around its centre
+- **Insert Loop** adds an edge loop through the picked edge's ring (`I`)
+- **Bridge** joins two faces or two open edge chains
+- **Fill Hole** caps an open boundary
+- **Merge, Collapse and Weld** merge faces, collapse edges and weld points
+- **Connect** splits faces between picked points
+- **Crease / Uncrease** make edges sharp on the smooth surface
+- **Cut** inserts points on edges, two points on a face splits it
+- **Delete** removes faces, or dissolves edges and points (`Del`)
+- **Extract, Duplicate, Join, Explode, Separate and Stitch** for working between objects
+- **Offset, Mirror, Symmetrize and Subdivide** for whole objects
+
+Every tool supports undo with `Ctrl+Z`. Pressing `Enter` or right-clicking repeats the last command.
