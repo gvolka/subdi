@@ -71,3 +71,13 @@ All tools are in the ribbon at the top. Hover a button to see what it does and i
 - **Offset, Mirror, Symmetrize and Subdivide** for whole objects
 
 Every tool supports undo with `Ctrl+Z`. Pressing `Enter` or right-clicking repeats the last command.
+
+## Curves
+
+The **Curve** tool draws an interpolated curve on the construction plane of the view you click in. Click to add points, `Backspace` removes the last one, `Enter` or right-click finishes, and clicking the first point closes the curve.
+
+From curves you can make SubD surfaces:
+
+- **Sweep** takes a rail and one profile. Select the rail first.
+- **Loft** runs a surface through two or more curves
+- **Revolve** spins profile curves around the X, Y or Z axis through the origin, with a dialog for the axis and number of segments
