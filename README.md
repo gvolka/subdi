@@ -81,3 +81,17 @@ From curves you can make SubD surfaces:
 - **Sweep** takes a rail and one profile. Select the rail first.
 - **Loft** runs a surface through two or more curves
 - **Revolve** spins profile curves around the X, Y or Z axis through the origin, with a dialog for the axis and number of segments
+
+## Import and export
+
+**Import** (from the file menu, or type `import` in the command line) reads OBJ, FBX and STL. Triangle meshes are turned back into quads where it can, so they behave better as a SubD cage. Very dense meshes (over 10,000 faces) give you a warning first, since SubD is meant for light control nets.
+
+**Download** opens a dialog where you pick:
+
+- the format, OBJ, FBX (binary 7.4) or STL (binary)
+- the smooth level, from the raw control net up to level 4
+- selected objects or all visible ones
+
+The file is saved as a zip, for example `subdi-model-obj.zip`. Everything is exported Z-up.
+
+**Save Project** (`Ctrl+S`) writes the whole scene to a `.json` file and **Open Project** (`Ctrl+O`) loads it back.
