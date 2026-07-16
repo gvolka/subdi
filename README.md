@@ -107,8 +107,8 @@ The file is saved as a zip, for example `subdi-model-obj.zip`. Everything is exp
 | `X` | grid snap |
 | `B` | soft selection |
 | `K` | clean display |
-| `L` | insert loop |
-| `I` | select loop |
+| `I` | insert loop |
+| `L` | select loop |
 | `Ctrl+E` | extrude |
 | `Ctrl+D` | duplicate |
 | `Ctrl+J` | join |
