@@ -95,3 +95,25 @@ From curves you can make SubD surfaces:
 The file is saved as a zip, for example `subdi-model-obj.zip`. Everything is exported Z-up.
 
 **Save Project** (`Ctrl+S`) writes the whole scene to a `.json` file and **Open Project** (`Ctrl+O`) loads it back.
+
+## Keyboard shortcuts
+
+| Key | What it does
+| `1` `2` `3` `4` | object, point, edge, face picking |
+| `G` `W` `E` `R` `Q` | gumball, move, rotate, scale, select |
+| `Tab` | smooth or box display |
+| `C` | show the control cage |
+| `X` | grid snap |
+| `B` | soft selection |
+| `K` | clean display |
+| `L` | insert loop |
+| `I` | select loop |
+| `Ctrl+E` | extrude |
+| `Ctrl+D` | duplicate |
+| `Ctrl+J` | join |
+| `Ctrl+H` | hide |
+| `Ctrl+A` | select all |
+| `Ctrl+Z` / `Ctrl+Y` | undo / redo |
+| `Del` | delete |
+| `Space` | jump to the command line |
+| `?` | help |
