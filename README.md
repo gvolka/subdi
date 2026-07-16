@@ -98,7 +98,8 @@ The file is saved as a zip, for example `subdi-model-obj.zip`. Everything is exp
 
 ## Keyboard shortcuts
 
-| Key | What it does
+| Key | What it does |
+| --- | --- |
 | `1` `2` `3` `4` | object, point, edge, face picking |
 | `G` `W` `E` `R` `Q` | gumball, move, rotate, scale, select |
 | `Tab` | smooth or box display |
