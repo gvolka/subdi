@@ -118,3 +118,25 @@ The file is saved as a zip, for example `subdi-model-obj.zip`. Everything is exp
 | `Del` | delete |
 | `Space` | jump to the command line |
 | `?` | help |
+
+## Project structure
+
+The whole app is one file, `index.html`. There's no build step and the only dependency is three.js.
+
+The file goes in this order:
+
+1. **CSS** - theme variables, the white glass panels, toolbar, ribbon, side panels, command line and dialogs
+2. **HTML** - the empty shells for the toolbar, ribbon, layers, properties and command line. The buttons are filled in by JavaScript.
+3. **JavaScript**
+   - vector helpers and the `Mesh` class (the control cage, with its topology)
+   - Catmull-Clark subdivision and the primitives
+   - topology operations (`Ops`) like extrude, bridge and weld
+   - OBJ, STL, FBX and zip writers and the import helpers
+   - curves and the curve based surfaces
+   - app state and undo
+   - the three.js scene, viewports, cameras and navigation
+   - selection, picking and the gumball
+   - the command registry, where every tool is one `C(...)` line
+   - mouse and keyboard input
+   - the UI: toolbar, ribbon, menus, layers and properties
+   - files, the command line, the stadium example and init
