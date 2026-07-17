@@ -156,3 +156,9 @@ Every face then becomes a set of quads. Repeating it a couple of times gives a s
 Creased edges and open borders use simpler rules: edge points stay at the middle of the edge and points on a crease only follow their neighbours along the crease. That's what keeps creased edges sharp while everything else stays smooth.
 
 The viewport shows level 2 by default. Downloads can go up to level 4.
+
+## Known limits
+
+- Its built for light control nets. Dense meshes get slow quickly.
+- The model autosaves to the browser's local storage, so clearing site data clears your model. Use Save Project to keep a copy.
+- Mobile works but its made for a mouse and keyboard.
