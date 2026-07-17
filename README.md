@@ -140,3 +140,19 @@ The file goes in this order:
    - mouse and keyboard input
    - the UI: toolbar, ribbon, menus, layers and properties
    - files, the command line, the stadium example and init
+
+## How subdivision works
+
+Each object is stored as a control cage, a list of points and a list of faces. What you see is the Catmull-Clark subdivision of that cage.
+
+Each subdivision step does three things:
+
+1. adds a new point in the middle of every face (the average of its corners)
+2. adds a new point on every edge, made from the edge's two ends and the two face points next to it
+3. moves every original point towards a weighted average of its neighbours
+
+Every face then becomes a set of quads. Repeating it a couple of times gives a smooth surface that sits close to the cage, and the more you subdivide the closer it gets to the limit surface.
+
+Creased edges and open borders use simpler rules: edge points stay at the middle of the edge and points on a crease only follow their neighbours along the crease. That's what keeps creased edges sharp while everything else stays smooth.
+
+The viewport shows level 2 by default. Downloads can go up to level 4.
