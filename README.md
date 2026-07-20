@@ -4,15 +4,15 @@ A small SubD modeller that runs in the browser. You push and pull a low poly con
 
 ## Features
 
-- box, sphere, cylinder, torus, plane and cone primitives
-- smooth and box display, with 4 viewports or one big one
-- pick objects, points, edges and faces
-- gumball, move, rotate and scale with snapping and soft selection
-- extrude, inset, bridge, insert loop, merge, weld, crease and more
-- curves with sweep, loft and revolve
-- layers and a properties panel
-- import OBJ, FBX and STL, download OBJ, FBX and STL
-- undo, redo and autosave
+- Box, sphere, cylinder, torus, plane and cone primitives
+- Smooth and box display, one viewport or four (Top, Front, Right, Perspective)
+- Pick whole objects, points, edges and faces, or mix them in one selection
+- Gumball, move, rotate and scale with grid snap and soft selection
+- Extrude, inset, bridge, insert loop, merge, weld, crease, symmetrize and more
+- Interpolated curves with SubD sweep, loft and revolve
+- Layers, a properties panel and a command line with every command in it
+- Import OBJ, FBX and STL, download OBJ, FBX and STL
+- Undo, redo and autosave in the browser
 
 ## How to run
 
@@ -159,6 +159,7 @@ The viewport shows level 2 by default. Downloads can go up to level 4.
 
 ## Known limits
 
-- Its built for light control nets. Dense meshes get slow quickly.
+- It's built for light control nets. Dense meshes, especially imported ones, get slow quickly.
 - The model autosaves to the browser's local storage, so clearing site data clears your model. Use Save Project to keep a copy.
-- Mobile works but its made for a mouse and keyboard.
+- There's no booleans, no UVs and no materials. It's for shaping, not finishing.
+- It works on a phone or tablet but it's made for a mouse and keyboard.
