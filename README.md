@@ -2,6 +2,14 @@
 
 A small SubD modeller that runs in the browser. You push and pull a low poly control cage and SubDi shows the smooth Catmull-Clark surface on top of it, with Rhino style viewports and Maya style component editing.
 
+[![The stadium modelled in SubDi, rendered in a city scene](media/stadium-render.jpg)](media/subdi-demo.mp4)
+
+## Demo
+
+[Watch the 30 second demo](media/subdi-demo.mp4) (`media/subdi-demo.mp4`). It models the stadium above in SubDi from start to end: interpolated curves in the top view, a SubD loft through the sections, edge loops, inset panels, soft selection on the roof, a creased ground edge, a solid offset for the shell, and two arches made with SubD sweep and mirror. The model was then rendered in a city scene.
+
+<video src="media/subdi-demo.mp4" controls muted width="100%"></video>
+
 ## Features
 
 - Box, sphere, cylinder, torus, plane and cone primitives
@@ -38,6 +46,9 @@ Navigation works like Rhino.
 
 Click a viewport's label for its menu, where you can switch the view and the display mode (shaded, clean, ghosted, wireframe or x-ray). `K` toggles the clean display.
 
+![Clean display](media/clean-display.jpg)
+*The clean display (arctic lighting) in the perspective view, with the shell and both arches.*
+
 ## Selecting
 
 Use `1 2 3 4` (or F8 to F11) to pick objects, points, edges or faces.
@@ -51,6 +62,9 @@ Use `1 2 3 4` (or F8 to F11) to pick objects, points, edges or faces.
 - **> and <** grow and shrink the selection
 
 Loop, Ring, Grow, Shrink and Invert are also in the selection bar on the right.
+
+![Soft selection](media/soft-select.jpg)
+*Point mode in the front view with soft selection on (soft radius 4.5), lifting the roof crown.*
 
 ## Editing tools
 
@@ -72,6 +86,18 @@ All tools are in the ribbon at the top. Hover a button to see what it does and i
 
 Every tool supports undo with `Ctrl+Z`. Pressing `Enter` or right-clicking repeats the last command.
 
+![Inserting edge loops](media/edge-loops.jpg)
+*Three edges picked on the lofted shell to insert two edge loops.*
+
+![Inset faces](media/inset.jpg)
+*32 facade faces selected in the front view, ready to inset and extrude inward.*
+
+![Creasing the ground edge](media/crease.jpg)
+*Double-clicking the ground edge loop selects it all, then Crease keeps it sharp.*
+
+![Solid offset](media/offset.jpg)
+*Offset with Solid (thicken) turned on gives the shell its thickness.*
+
 ## Curves
 
 The **Curve** tool draws an interpolated curve on the construction plane of the view you click in. Click to add points, `Backspace` removes the last one, `Enter` or right-click finishes, and clicking the first point closes the curve.
@@ -81,6 +107,12 @@ From curves you can make SubD surfaces:
 - **Sweep** takes a rail and one profile. Select the rail first.
 - **Loft** runs a surface through two or more curves
 - **Revolve** spins profile curves around the X, Y or Z axis through the origin, with a dialog for the axis and number of segments
+
+![SubD loft](media/loft.jpg)
+*Four section curves picked in order (Shift + click) before running SubD Loft.*
+
+![SubD sweep](media/sweep.jpg)
+*Picking the arch rail first, then the closed profile at its start, for SubD Sweep.*
 
 ## Import and export
 
@@ -163,3 +195,7 @@ The viewport shows level 2 by default. Downloads can go up to level 4.
 - The model autosaves to the browser's local storage, so clearing site data clears your model. Use Save Project to keep a copy.
 - There's no booleans, no UVs and no materials. It's for shaping, not finishing.
 - It works on a phone or tablet but it's made for a mouse and keyboard.
+
+## About
+
+SubDi is a personal study project to learn how SubD modelling works under the hood, built with plain JavaScript and three.js.
