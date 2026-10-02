@@ -1,0 +1,8 @@
+/* ---------- white liquid glass ---------- */
+.glass{position:relative;background:linear-gradient(180deg,var(--glass-a),var(--glass-b));
+  -webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%);
+  border:1px solid var(--rim);
+  box-shadow:var(--shadow),0 0 0 .5px var(--hair),inset 0 1px 1px #fff,inset 0 -1px 1px rgba(18,24,38,.035);border-radius:26px}
+.glass::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;pointer-events:none;
+  background:radial-gradient(120% 140% at 15% -40%,rgba(255,255,255,.9),transparent 50%),linear-gradient(90deg,rgba(255,255,255,.35),transparent 18%,transparent 82%,rgba(255,255,255,.35));opacity:.75}
+.cap{border-radius:999px}

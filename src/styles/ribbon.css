@@ -1,0 +1,24 @@
+/* ---------- ribbon (all commands) ---------- */
+#ribbon{position:absolute;top:calc(var(--edge) + var(--bar) + 8px + env(safe-area-inset-top,0px));left:max(var(--edge),env(safe-area-inset-left,0px));right:max(var(--edge),env(safe-area-inset-right,0px));
+  min-height:40px;box-sizing:border-box;display:flex;align-items:flex-start;gap:4px;padding:5px 5px 5px 6px;z-index:4}
+#ribbon.open{border-radius:24px}
+#ribwrap{flex:1;min-width:0;display:flex;flex-wrap:nowrap;gap:2px 2px;overflow:hidden}
+#ribbon.open #ribwrap{flex-wrap:wrap}
+#ribtoggle{width:30px;height:30px}
+#ribtoggle .up,#ribbon.open #ribtoggle .down{display:none}
+#ribbon.open #ribtoggle .up{display:inline}
+.pill.clip{visibility:hidden}
+#row2{position:absolute;right:max(var(--edge),env(safe-area-inset-right,0px));top:120px;display:flex;gap:8px;z-index:4;pointer-events:none;max-width:calc(100% - 2*var(--edge))}
+#row2>*{pointer-events:auto}
+#selrow,#crvrow{height:40px;box-sizing:border-box;display:flex;align-items:center;gap:2px;padding:0 5px;flex:none}
+#crvrow{padding:0 3px}
+#crvrow .tb{width:34px;height:34px}
+#crvrow:not(.open) .pill,#crvrow:not(.open) .rlabel{display:none}
+.rlabel{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3);font-weight:650;padding:0 6px 0 9px}
+.rgroup{display:flex;align-items:center;gap:2px;flex:none}
+.pill{all:unset;box-sizing:border-box;height:30px;padding:0 12px;border-radius:999px;display:flex;align-items:center;gap:5px;white-space:nowrap;font-weight:550;font-size:12.5px;color:var(--ink);flex:none;transition:background .15s,opacity .15s}
+.pill:hover{background:var(--hover)}
+.pill:active{background:var(--press)}
+.pill[disabled]{opacity:.3;pointer-events:none}
+.pill.on{background:var(--chip);box-shadow:var(--chip-shadow)}
+.pill .chev{width:10px;height:10px;fill:none;stroke:currentColor;stroke-width:2;opacity:.6}
