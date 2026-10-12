@@ -5,6 +5,7 @@ import './mesh/subdivide.js';
 import './mesh/primitives.js';
 import './mesh/ops.js';
 import './app.js';
+import './mesh/curves.js';
 
 import { init } from './app.js';
 
