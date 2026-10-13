@@ -4,8 +4,13 @@ import './mesh/Mesh.js';
 import './mesh/subdivide.js';
 import './mesh/primitives.js';
 import './mesh/ops.js';
-import './app.js';
+import './io/obj.js';
+import './io/zip.js';
+import './io/meshImport.js';
+import './io/fbx.js';
+import './io/stl.js';
 import './mesh/curves.js';
+import './app.js';
 
 import { init } from './app.js';
 
