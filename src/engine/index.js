@@ -12,6 +12,11 @@ import './io/stl.js';
 import './mesh/curves.js';
 import './state/doc.js';
 import './dom.js';
+import './view/scene.js';
+import './view/visuals.js';
+import './view/viewports.js';
+import './view/navigation.js';
+import './view/render.js';
 import './app.js';
 
 import { init } from './app.js';

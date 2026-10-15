@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { D2R, clamp, ekey, eparse, rotateAxis, vadd, vcross, vdist2, vdot, vlen, vlerp, vmul, vnorm, vsub } from './math/vec.js';
-import { buildDisplay, meshFlat, subdivideLevels } from './mesh/subdivide.js';
+import { meshFlat, subdivideLevels } from './mesh/subdivide.js';
 import { primBox, primCone, primCylinder, primPlane, primSphere, primTorus } from './mesh/primitives.js';
 import { Ops, mirrorMap } from './mesh/ops.js';
 import { meshToOBJ, parseOBJ } from './io/obj.js';
@@ -11,192 +11,11 @@ import { writeSTL } from './io/stl.js';
 import { CurveOps, sampleCurve } from './mesh/curves.js';
 import { AX, AXC, DOC, HOVER, REDO, S, SEL, TYPE, UNDO, addCurve, addObject, isPickable, isSub, isVisible, layerOf, markDirty, newDoc, objById, pushUndo, redo, removeObject, restore, scheduleSave, snapshot, undo } from './state/doc.js';
 import { $ } from './dom.js';
-
-/* ================= three.js scene ================= */
-const host=$('#view');
-const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
-renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
-renderer.setClearColor(0xffffff,0);
-renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.VSMShadowMap;
-host.appendChild(renderer.domElement);
-const ov=document.createElement('canvas');ov.id='ov';host.appendChild(ov);
-const ctx=ov.getContext('2d');
-export const scene=new THREE.Scene();
-const hemi=new THREE.HemisphereLight(0xf6f8ff,0x6d7380,0.62);scene.add(hemi);
-const keyL=new THREE.DirectionalLight(0xffffff,0.78);scene.add(keyL);scene.add(keyL.target);
-keyL.shadow.mapSize.set(2048,2048);keyL.shadow.radius=14;keyL.shadow.bias=-0.0006;
-const rimL=new THREE.DirectionalLight(0xdfe8ff,0.32);scene.add(rimL);scene.add(rimL.target);
-const fillL=new THREE.DirectionalLight(0xffffff,0);scene.add(fillL);scene.add(fillL.target);
-const ground=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.ShadowMaterial({opacity:.16}));ground.receiveShadow=true;ground.visible=false;ground.renderOrder=-1;scene.add(ground);
-const CLEAN_MAT=new THREE.MeshStandardMaterial({color:0xf7f8fa,roughness:.92,metalness:0,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1});
-
-/* ---------- grids (Rhino construction planes) ---------- */
-const GRIDS={};
-function buildGrids(){
-  for(const k in GRIDS){scene.remove(GRIDS[k]);GRIDS[k].traverse(c=>{if(c.geometry)c.geometry.dispose();});}
-  const minC=0xe9ecf1,majC=0xd5dae2,N=50;
-  const mk=(plane,cu,cv)=>{const g=new THREE.Group();const P=(u,v)=>plane==='XY'?[u,v,0]:plane==='XZ'?[u,0,v]:[0,u,v];
-    const mi=[],ma=[];for(let i=-N;i<=N;i++){if(i===0)continue;const a=i%5===0?ma:mi;a.push(...P(i,-N),...P(i,N),...P(-N,i),...P(N,i));}
-    const L=(arr,c,o)=>{const ge=new THREE.BufferGeometry();ge.setAttribute('position',new THREE.Float32BufferAttribute(arr,3));const l=new THREE.LineSegments(ge,new THREE.LineBasicMaterial({color:c,transparent:true,opacity:o,depthWrite:false}));l.renderOrder=-2;return l;};
-    g.add(L(mi,minC,1),L(ma,majC,1));
-    g.add(L([...P(0,0),...P(N,0)],cu,.75),L([...P(0,0),...P(0,N)],cv,.75),L([...P(-N,0),...P(0,0)],majC,1),L([...P(0,-N),...P(0,0)],majC,1));
-    scene.add(g);return g;};
-  GRIDS.XY=mk('XY',0xe0464c,0x2fae66);GRIDS.XZ=mk('XZ',0xe0464c,0x3b7fe6);GRIDS.YZ=mk('YZ',0x2fae66,0x3b7fe6);
-}
-
-/* ---------- object visuals ---------- */
-function backTint(mat){mat.onBeforeCompile=sh=>{sh.fragmentShader=sh.fragmentShader.replace('#include <dithering_fragment>','#include <dithering_fragment>\nif(!gl_FrontFacing) gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(0.36,0.40,0.55),0.55);');};return mat;}
-function ensureVis(o){
-  if(o.vis)return o.vis;
-  const g=new THREE.Group();scene.add(g);
-  const mk=()=>backTint(new THREE.MeshStandardMaterial({color:0xd4d9e1,roughness:.38,metalness:.06,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1}));
-  const solid=mk(),ghost=mk();ghost.transparent=true;ghost.opacity=.26;ghost.depthWrite=false;
-  const surf=new THREE.Mesh(new THREE.BufferGeometry(),solid);surf.userData.obj=o;surf.castShadow=true;
-  const wire=new THREE.LineSegments(new THREE.BufferGeometry(),new THREE.LineBasicMaterial({color:0x222222,transparent:true}));
-  const cage=new THREE.LineSegments(new THREE.BufferGeometry(),new THREE.LineBasicMaterial({color:0x3a6fe6,transparent:true,opacity:.9}));cage.renderOrder=2;
-  const pts=new THREE.Points(new THREE.BufferGeometry(),new THREE.PointsMaterial({color:0x173a8c,size:6,sizeAttenuation:false}));pts.renderOrder=3;
-  const fhi=new THREE.Mesh(new THREE.BufferGeometry(),new THREE.MeshBasicMaterial({color:0xffc21a,transparent:true,opacity:.5,side:THREE.DoubleSide,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2}));fhi.renderOrder=1;
-  g.add(surf,wire,cage,pts,fhi);
-  for(const m of [surf,wire,cage,pts,fhi])m.frustumCulled=false;
-  return o.vis={group:g,surf,wire,cage,pts,fhi,solid,ghost};
-}
-export function disposeVis(v){for(const m of [v.surf,v.wire,v.cage,v.pts,v.fhi])m.geometry.dispose();for(const m of [v.solid,v.ghost,v.wire.material,v.cage.material,v.pts.material,v.fhi.material])m.dispose();}
-function setAttr(g,name,arr){const a=g.getAttribute(name);if(a&&a.array.length===arr.length){a.array.set(arr);a.needsUpdate=true;}else{g.setAttribute(name,new THREE.BufferAttribute(arr,3));}}
-function setGeo(g,attrs){const a0=g.getAttribute('position');if(a0&&a0.array.length!==attrs.position.length){g.dispose();for(const k in attrs)g.deleteAttribute(k);}
-  for(const k in attrs)setAttr(g,k,attrs[k]);g.boundingSphere=null;g.computeBoundingSphere();}
-function rebuildVis(o){
-  const v=ensureVis(o);
-  if(o.curve){const sp=sampleCurve(o.mesh.v,o.curve.closed,16);if(o.curve.closed&&sp.length)sp.push(sp[0]);const w=new Float32Array(Math.max(0,sp.length-1)*6);
-    for(let i=0;i<sp.length-1;i++){w.set(sp[i],i*6);w.set(sp[i+1],i*6+3);}o.disp={pos:new Float32Array(0),nor:new Float32Array(0),triFace:new Int32Array(0),wire:w,P:new Float64Array(0),F:[]};
-    setGeo(v.surf.geometry,{position:new Float32Array(0),normal:new Float32Array(0)});setGeo(v.wire.geometry,{position:w});setGeo(v.cage.geometry,{position:new Float32Array(0)});
-    const pp=new Float32Array(o.mesh.v.length*3);o.mesh.v.forEach((p,i)=>pp.set(p,i*3));setGeo(v.pts.geometry,{position:pp});o.dirty=false;rebuildFhi(o);return;}
-  const d=buildDisplay(o.mesh,S.smooth?S.level:0);o.disp=d;
-  setGeo(v.surf.geometry,{position:d.pos,normal:d.nor});
-  setGeo(v.wire.geometry,{position:d.wire});
-  const t=o.mesh.topo(),cl=new Float32Array(t.edges.length*6);t.edges.forEach(([a,b],i)=>{cl.set(o.mesh.v[a],i*6);cl.set(o.mesh.v[b],i*6+3);});
-  setGeo(v.cage.geometry,{position:cl});
-  const pp=new Float32Array(o.mesh.v.length*3);o.mesh.v.forEach((p,i)=>pp.set(p,i*3));setGeo(v.pts.geometry,{position:pp});
-  const l=layerOf(o),c=new THREE.Color(l.color),base=new THREE.Color(0xd4d9e1).lerp(c,.14);v.solid.color.copy(base);v.ghost.color.copy(base);
-  o.dirty=false;rebuildFhi(o);
-}
-function rebuildFhi(o){
-  if(!o.vis||!o.disp)return;const c=SEL.comps.get(o.id);const d=o.disp;
-  if(!c||!c.f.size){setGeo(o.vis.fhi.geometry,{position:new Float32Array(0)});return;}
-  const s=c.f;let n=0;for(let i=0;i<d.triFace.length;i++)if(s.has(d.triFace[i]))n++;
-  const a=new Float32Array(n*9);let k=0;for(let i=0;i<d.triFace.length;i++)if(s.has(d.triFace[i])){a.set(d.pos.subarray(i*9,i*9+9),k);k+=9;}
-  setGeo(o.vis.fhi.geometry,{position:a});
-}
-function rebuildDirty(){for(const o of DOC.objects)if(o.dirty||!o.vis)rebuildVis(o);}
-function applyDisplay(vp){
-  const clean=vp.display==='clean';
-  for(const o of DOC.objects){const v=o.vis;if(!v)continue;const show=isVisible(o);v.group.visible=show;if(!show)continue;
-    const l=layerOf(o),md=vp.display,c=SEL.comps.get(o.id),hasC=!!(c&&(c.v.size||c.e.size||c.f.size)),comp=S.mode!=="object"||hasC;
-    v.surf.visible=md!=='wire'&&!o.curve;v.surf.material=clean?CLEAN_MAT:(md==='ghost'||md==='xray')?v.ghost:v.solid;
-    const selO=SEL.objs.has(o.id);
-    v.wire.material.color.set(selO?'#f0b400':clean&&!o.curve?'#c4c9d2':(l.locked?'#b3b9c3':l.color));v.wire.material.opacity=clean&&!selO&&!o.curve?.8:1;
-    v.cage.visible=!o.curve&&S.smooth&&(comp||S.showCage);v.cage.material.depthTest=md!=='xray';
-    v.pts.visible=!!(S.mode==="vertex"||S.showCage||(c&&c.v.size>0)||(o.curve&&selO));v.pts.material.depthTest=md!=='xray';
-    v.fhi.visible=true;}
-}
-
-/* ================= Viewports & cameras ================= */
-const VPS=[
-  {name:'Top',proj:'ortho',yaw:90,pitch:-90,target:[0,0,0],dist:20,halfH:6,display:'wire',cplane:'XY'},
-  {name:'Perspective',proj:'persp',yaw:58,pitch:-26,target:[0,0,1],dist:13,halfH:6,display:'shaded',cplane:'XY'},
-  {name:'Front',proj:'ortho',yaw:90,pitch:0,target:[0,0,1],dist:20,halfH:6,display:'wire',cplane:'XZ'},
-  {name:'Right',proj:'ortho',yaw:180,pitch:0,target:[0,0,1],dist:20,halfH:6,display:'wire',cplane:'YZ'}];
-VPS.forEach(v=>{v.hist=[];v.fut=[];});
-const PRESETS={Top:[90,-90,'XY'],Bottom:[90,90,'XY'],Front:[90,0,'XZ'],Back:[-90,0,'XZ'],Right:[180,0,'YZ'],Left:[0,0,'YZ']};
-const DISPLAYS=[['shaded','Shaded'],['clean','Clean'],['ghost','Ghosted'],['wire','Wireframe'],['xray','X-Ray']];
-function basis(vp){const y=vp.yaw*D2R,p=vp.pitch*D2R;const f=[Math.cos(p)*Math.cos(y),Math.cos(p)*Math.sin(y),Math.sin(p)];const r=[Math.sin(y),-Math.cos(y),0];return {f,r,u:vcross(r,f)};}
-function updateCam(vp){
-  const b=basis(vp),r=vp.rect,asp=r.w/Math.max(r.h,1);let cam,eye;
-  if(vp.proj==='persp'){cam=vp.pcam||(vp.pcam=new THREE.PerspectiveCamera(40,1,.01,1e5));cam.aspect=asp;cam.near=Math.max(vp.dist*0.002,0.0005);cam.far=vp.dist*300+5000;eye=vsub(vp.target,vmul(b.f,vp.dist));}
-  else{cam=vp.ocam||(vp.ocam=new THREE.OrthographicCamera());const h=vp.halfH;cam.left=-h*asp;cam.right=h*asp;cam.top=h;cam.bottom=-h;cam.near=1;cam.far=4000;eye=vsub(vp.target,vmul(b.f,2000));}
-  cam.position.set(eye[0],eye[1],eye[2]);
-  cam.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(...b.r),new THREE.Vector3(...b.u),new THREE.Vector3(-b.f[0],-b.f[1],-b.f[2])));
-  cam.updateProjectionMatrix();cam.updateMatrixWorld(true);
-  vp.cam=cam;vp.b=b;vp.eye=eye;vp.asp=asp;vp.m=new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse).elements;
-}
-function project(vp,p){const e=vp.m,x=e[0]*p[0]+e[4]*p[1]+e[8]*p[2]+e[12],y=e[1]*p[0]+e[5]*p[1]+e[9]*p[2]+e[13],w=e[3]*p[0]+e[7]*p[1]+e[11]*p[2]+e[15];
-  if(w<=1e-7)return null;const r=vp.rect;return [r.x+(x/w+1)/2*r.w,r.y+(1-y/w)/2*r.h,vdot(vsub(p,vp.eye),vp.b.f)];}
-function vpRay(vp,sx,sy){const r=vp.rect,nx=(sx-r.x)/r.w*2-1,ny=1-(sy-r.y)/r.h*2,b=vp.b;
-  if(vp.proj==='persp'){const t=Math.tan(20*D2R);return {o:vp.eye,d:vnorm(vadd(b.f,vadd(vmul(b.r,nx*t*vp.asp),vmul(b.u,ny*t))))};}
-  return {o:vadd(vp.eye,vadd(vmul(b.r,nx*vp.halfH*vp.asp),vmul(b.u,ny*vp.halfH))),d:b.f};}
-function wpp(vp,p){if(vp.proj==='persp'){const d=Math.max(vdot(vsub(p,vp.eye),vp.b.f),1e-3);return 2*d*Math.tan(20*D2R)/vp.rect.h;}return 2*vp.halfH/vp.rect.h;}
-function planeHit(vp,sx,sy,c,n){const {o,d}=vpRay(vp,sx,sy);const den=vdot(d,n);if(Math.abs(den)<1e-6)return null;const t=vdot(vsub(c,o),n)/den;if(vp.proj==='persp'&&t<0)return null;return vadd(o,vmul(d,t));}
-function axisParam(vp,sx,sy,c,a){const {o,d}=vpRay(vp,sx,sy);const w0=vsub(c,o),b=vdot(a,d),e=vdot(a,w0),f=vdot(d,w0),den=1-b*b;if(den<1e-6)return null;return (b*f-e)/den;}
-function cplaneN(vp){return vp.cplane==='XY'?[0,0,1]:vp.cplane==='XZ'?[0,1,0]:[1,0,0];}
-const viewState=vp=>({yaw:vp.yaw,pitch:vp.pitch,target:vp.target.slice(),dist:vp.dist,halfH:vp.halfH,proj:vp.proj,name:vp.name,cplane:vp.cplane});
-function pushView(vp){vp.hist.push(viewState(vp));if(vp.hist.length>50)vp.hist.shift();vp.fut.length=0;}
-function setView(vp,s){Object.assign(vp,JSON.parse(JSON.stringify(s)));layoutLabels();requestRender();}
-
-/* ---------- navigation (Rhino style) ---------- */
-function navRotate(vp,dx,dy){vp.yaw-=dx*0.35;vp.pitch=clamp(vp.pitch-dy*0.35,-90,90);if(vp.proj==='persp')vp.pitch=clamp(vp.pitch,-89.5,89.5);
-  if(vp.proj==='ortho'&&!/\*$/.test(vp.name)&&PRESETS[vp.name])vp.name+='*';layoutLabels();}
-function navPan(vp,dx,dy){const k=wpp(vp,vp.target);vp.target=vadd(vp.target,vadd(vmul(vp.b.r,-dx*k),vmul(vp.b.u,dy*k)));}
-function navZoom(vp,f){if(vp.proj==='persp')vp.dist=clamp(vp.dist*f,0.01,1e5);else vp.halfH=clamp(vp.halfH*f,0.005,1e5);}
-function zoomAt(vp,sx,sy,f){updateCam(vp);const P=planeHit(vp,sx,sy,vp.target,vp.b.f)||vp.target;vp.target=vadd(P,vmul(vsub(vp.target,P),f));navZoom(vp,f);}
-function zoomBox(vp,bb){
-  if(!bb)return;const c=vlerp(bb.mn,bb.mx,.5);const rad=Math.max(vlen(vsub(bb.mx,bb.mn))/2,0.2);updateCam(vp);
-  vp.target=c;const a=Math.min(1,vp.asp);if(vp.proj==='persp')vp.dist=rad/Math.sin(20*D2R*a)*1.08;else vp.halfH=rad*1.12/a;requestRender();}
-
-/* ---------- layout ---------- */
-let W=0,H=0;const LABELS=[];
-function layout(){
-  W=host.clientWidth;H=host.clientHeight;renderer.setSize(W,H,false);
-  const dpr=Math.min(window.devicePixelRatio||1,2);ov.width=W*dpr;ov.height=H*dpr;
-  VPS.forEach(v=>v.rect=null);
-  if(S.layout==='single')VPS[S.active].rect={x:0,y:0,w:W,h:H};
-  else{const w2=Math.floor(W/2),h2=Math.floor(H/2),g=1;
-    VPS[0].rect={x:0,y:0,w:w2-g,h:h2-g};VPS[1].rect={x:w2+g,y:0,w:W-w2-g,h:h2-g};
-    VPS[2].rect={x:0,y:h2+g,w:w2-g,h:H-h2-g};VPS[3].rect={x:w2+g,y:h2+g,w:W-w2-g,h:H-h2-g};}
-  VPS.forEach(v=>{if(v.rect)updateCam(v);});layoutLabels();requestRender();
-}
-function safeTop(){const r=$('#ribbon').getBoundingClientRect();return r.bottom+10;}
-function layoutLabels(){
-  const st=safeTop();
-  VPS.forEach((vp,i)=>{let el=LABELS[i];if(!el){el=document.createElement('button');el.className='vplabel';host.appendChild(el);LABELS[i]=el;el.dataset.tip='Click for view & display options · double-click to maximize';
-      el.addEventListener('click',e=>{e.stopPropagation();openVpMenu(i,el);});
-      el.addEventListener('dblclick',e=>{e.stopPropagation();toggleMax(i);});}
-    if(!vp.rect){el.hidden=true;return;}el.hidden=false;
-    const dm=DISPLAYS.find(d=>d[0]===vp.display)[1];
-    el.textContent=`${vp.name} · ${dm} ▾`;el.classList.toggle('act',S.layout==='quad'&&i===S.active);
-    const top=Math.max(vp.rect.y+10,vp.rect.y<st?st:0);el.style.left=(vp.rect.x+(vp.rect.x<20?18:10))+'px';el.style.top=top+'px';});
-}
-function toggleMax(i){if(S.layout==='quad'){S.layout='single';S.active=i;}else S.layout='quad';layout();refreshToolbar();}
-
-/* ================= Render ================= */
-let needRender=false;
-export function requestRender(){if(!needRender){needRender=true;requestAnimationFrame(draw);}}
-function sceneBox(){const mn=[Infinity,Infinity,Infinity],mx=[-Infinity,-Infinity,-Infinity];let any=false;
-  for(const o of DOC.objects){if(!isVisible(o))continue;for(const p of o.mesh.v){any=true;for(let k=0;k<3;k++){if(p[k]<mn[k])mn[k]=p[k];if(p[k]>mx[k])mx[k]=p[k];}}}return any?{mn,mx}:null;}
-function setupClean(on){
-  keyL.castShadow=on;ground.visible=false;
-  if(!on){hemi.intensity=.62;hemi.color.set(0xf6f8ff);hemi.groundColor.set(0x6d7380);keyL.intensity=.78;rimL.intensity=.32;fillL.intensity=0;return;}
-  hemi.intensity=.84;hemi.color.set(0xffffff);hemi.groundColor.set(0xaab1bd);keyL.intensity=.62;rimL.intensity=0;fillL.intensity=.18;
-  const bb=sceneBox();if(!bb)return;const c=vlerp(bb.mn,bb.mx,.5),R=Math.max(vlen(vsub(bb.mx,bb.mn))/2,1);
-  keyL.position.set(...vadd(c,vmul(vnorm([.25,.35,1]),R*4)));keyL.target.position.set(...c);keyL.target.updateMatrixWorld();
-  const sc=keyL.shadow.camera;sc.left=-R*1.6;sc.right=R*1.6;sc.top=R*1.6;sc.bottom=-R*1.6;sc.near=.1;sc.far=R*10;sc.updateProjectionMatrix();
-  fillL.position.set(...vadd(c,vmul(vnorm([-.6,-.8,.4]),R*4)));fillL.target.position.set(...c);fillL.target.updateMatrixWorld();
-  ground.visible=true;ground.position.set(c[0],c[1],bb.mn[2]-R*0.002);ground.scale.set(R*30,R*30,1);
-}
-function draw(){
-  needRender=false;rebuildDirty();
-  renderer.setScissorTest(true);
-  for(const vp of VPS){if(!vp.rect)continue;updateCam(vp);const r=vp.rect;
-    renderer.setViewport(r.x,H-r.y-r.h,r.w,r.h);renderer.setScissor(r.x,H-r.y-r.h,r.w,r.h);
-    const clean=vp.display==='clean';
-    applyDisplay(vp);for(const k in GRIDS)GRIDS[k].visible=!clean&&k===vp.cplane;
-    setupClean(clean);
-    if(!clean){const s=vp.proj==='persp'?vp.dist:vp.halfH*4;
-      keyL.position.set(...vadd(vp.eye,vadd(vmul(vp.b.u,s*.6),vmul(vp.b.r,-s*.4))));keyL.target.position.set(...vp.target);
-      rimL.position.set(...vadd(vp.target,vadd(vmul(vp.b.f,s),vmul(vp.b.r,s*.5))));rimL.target.position.set(...vp.target);
-      keyL.target.updateMatrixWorld();rimL.target.updateMatrixWorld();}
-    renderer.render(scene,vp.cam);}
-  renderer.setScissorTest(false);
-  drawOverlay();
-}
+import { buildGrids, ctx, ov } from './view/scene.js';
+import { rebuildFhi } from './view/visuals.js';
+import { DISPLAYS, PRESETS, VPS, axisParam, cplaneN, planeHit, project, pushView, setView, updateCam, viewState, vpRay, wpp } from './view/viewports.js';
+import { navPan, navRotate, navZoom, zoomAt, zoomBox } from './view/navigation.js';
+import { H, W, layout, layoutLabels, requestRender, toggleMax } from './view/render.js';
 
 /* ================= Selection helpers ================= */
 function cs(o){let c=SEL.comps.get(o.id);if(!c){c={v:new Set(),e:new Set(),f:new Set()};SEL.comps.set(o.id,c);}return c;}
@@ -357,7 +176,7 @@ function cancelXform(){if(!DRAG)return;applyXform(p=>p);UNDO.pop();DRAG=null;msg
 
 /* ================= Overlay drawing ================= */
 const HOVC='#0a8fd6';
-function drawOverlay(){
+export function drawOverlay(){
   const dpr=ov.width/Math.max(W,1);ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,H);
   setGZ(DRAG||(typeof ITOOL!=='undefined'&&ITOOL)?null:gizmoFrame());
   for(const vp of VPS){if(!vp.rect)continue;const r=vp.rect;ctx.save();ctx.beginPath();ctx.rect(r.x,r.y,r.w,r.h);ctx.clip();
@@ -809,7 +628,7 @@ function buildToolbar(){
     else if(b.seg){const d=document.createElement('div');d.className='seg';b.seg.forEach(x=>d.append(mkBtn(x)));bar.append(d);}
     else bar.append(mkBtn(b));}
   refreshToolbar();}
-function refreshToolbar(){
+export function refreshToolbar(){
   const on=(id,v,cls='on')=>{const el=document.getElementById('b-'+id);if(el)el.classList.toggle(cls,!!v);};
   ['object','vertex','edge','face'].forEach(m=>on('m-'+m,S.mode===m));
   ['select','gumball','move','rotate','scale'].forEach(t=>on('t-'+t,S.tool===t));
@@ -853,7 +672,7 @@ function closeMenu(){$('#menu').hidden=true;}
 document.addEventListener('pointerdown',e=>{if(!$('#menu').hidden&&!$('#menu').contains(e.target)&&!e.target.closest('.tb,.vplabel,.pill'))closeMenu();});
 function openFileMenu(el){openMenu([{label:'New model',run:()=>runCmd('new')},{label:'Open example: organic stadium',run:openStadium},{label:'Open project…',key:'Ctrl+O',run:()=>runCmd('open')},{label:'Save project',key:'Ctrl+S',run:()=>runCmd('save')},'hr',
   {label:'Import OBJ / FBX / STL…',run:()=>runCmd('import')},{label:'Download OBJ / FBX / STL…',run:()=>runCmd('download')}],el);}
-function openVpMenu(i,el){const vp=VPS[i];S.active=i;refreshToolbar();
+export function openVpMenu(i,el){const vp=VPS[i];S.active=i;refreshToolbar();
   const proj=n=>()=>{pushView(vp);if(n==='Perspective'){vp.proj='persp';vp.name='Perspective';if(Math.abs(vp.pitch)>85)vp.pitch=-26;vp.cplane='XY';}
     else if(n==='Parallel'){vp.proj='ortho';vp.halfH=vp.dist*Math.tan(20*D2R);vp.name='Parallel';}
     else{const [y,p,c]=PRESETS[n];vp.proj='ortho';vp.yaw=y;vp.pitch=p;vp.cplane=c;vp.name=n;if(vp.halfH<0.1)vp.halfH=6;}layoutLabels();requestRender();};

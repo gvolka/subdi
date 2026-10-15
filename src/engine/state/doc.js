@@ -1,5 +1,8 @@
 import { Mesh } from '../mesh/Mesh.js';
-import { disposeVis, msg, refreshAll, requestRender, scene } from '../app.js';
+import { scene } from '../view/scene.js';
+import { disposeVis } from '../view/visuals.js';
+import { requestRender } from '../view/render.js';
+import { msg, refreshAll } from '../app.js';
 
 /* ================= App state ================= */
 export const S={mode:'object',tool:'gumball',smooth:true,level:2,showCage:false,snap:false,grid:0.25,angle:15,sym:false,symAxis:0,
