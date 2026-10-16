@@ -3,7 +3,7 @@ import { clamp, ekey } from '../math/vec.js';
 import { DOC, S, isPickable } from '../state/doc.js';
 import { project, vpRay } from '../view/viewports.js';
 import { selApply } from './selection.js';
-import { msg } from '../app.js';
+import { msg } from '../ui/messages.js';
 
 /* ================= Picking ================= */
 const rc=new THREE.Raycaster();

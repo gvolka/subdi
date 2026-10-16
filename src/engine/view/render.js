@@ -4,7 +4,8 @@ import { $ } from '../dom.js';
 import { GRIDS, fillL, ground, hemi, host, keyL, ov, renderer, rimL, scene } from './scene.js';
 import { applyDisplay, rebuildDirty } from './visuals.js';
 import { DISPLAYS, VPS, updateCam } from './viewports.js';
-import { drawOverlay, openVpMenu, refreshToolbar } from '../app.js';
+import { drawOverlay } from '../tools/overlay.js';
+import { openVpMenu, refreshToolbar } from '../app.js';
 
 /* ---------- layout ---------- */
 export let W=0,H=0;const LABELS=[];

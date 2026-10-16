@@ -1,151 +1,25 @@
 import * as THREE from 'three';
-import { D2R, clamp, ekey, eparse, rotateAxis, vadd, vcross, vdist2, vdot, vlen, vlerp, vmul, vnorm, vsub } from './math/vec.js';
+import { D2R, clamp, ekey, eparse, vadd, vlerp } from './math/vec.js';
 import { meshFlat, subdivideLevels } from './mesh/subdivide.js';
 import { primBox, primCone, primCylinder, primPlane, primSphere, primTorus } from './mesh/primitives.js';
-import { Ops, mirrorMap } from './mesh/ops.js';
+import { Ops } from './mesh/ops.js';
 import { meshToOBJ, parseOBJ } from './io/obj.js';
 import { makeZip } from './io/zip.js';
 import { meshFromTris, parseSTL, quadify } from './io/meshImport.js';
 import { cornerNormals, writeFBX } from './io/fbx.js';
 import { writeSTL } from './io/stl.js';
 import { CurveOps, sampleCurve } from './mesh/curves.js';
-import { AX, AXC, DOC, HOVER, REDO, S, SEL, TYPE, UNDO, addCurve, addObject, isPickable, isSub, isVisible, layerOf, markDirty, newDoc, objById, pushUndo, redo, removeObject, restore, scheduleSave, snapshot, undo } from './state/doc.js';
+import { AX, DOC, HOVER, REDO, S, SEL, TYPE, UNDO, addCurve, addObject, isPickable, isSub, isVisible, layerOf, markDirty, newDoc, objById, pushUndo, redo, removeObject, restore, scheduleSave, snapshot, undo } from './state/doc.js';
 import { $ } from './dom.js';
 import { buildGrids, ctx, ov } from './view/scene.js';
-import { DISPLAYS, PRESETS, VPS, axisParam, cplaneN, planeHit, project, pushView, setView, updateCam, viewState, vpRay, wpp } from './view/viewports.js';
+import { DISPLAYS, PRESETS, VPS, cplaneN, planeHit, project, pushView, setView, updateCam, viewState } from './view/viewports.js';
 import { navPan, navRotate, navZoom, zoomAt, zoomBox } from './view/navigation.js';
-import { H, W, layout, layoutLabels, requestRender, toggleMax } from './view/render.js';
-import { cEmpty, cs, isSelected, onSelChange, sanitizeSel, selApply, selClear, selCount, selSummary, selVertsOf, setMode } from './select/selection.js';
+import { layout, layoutLabels, requestRender, toggleMax } from './view/render.js';
+import { cEmpty, cs, isSelected, onSelChange, sanitizeSel, selApply, selClear, selCount, selSummary, setMode } from './select/selection.js';
 import { boxSelect, pickAnyComponent, pickCurrent, pickEdge, pickFace, pickVertex, segDist } from './select/picking.js';
-
-/* ================= Gumball / gizmo ================= */
-function affected(){ // [{o, verts:Set|null(all)}]
-  const r=[];for(const o of DOC.objects){if(!isPickable(o))continue;
-    if(SEL.objs.has(o.id))r.push({o,verts:null});
-    else{const s=selVertsOf(o);if(s.size)r.push({o,verts:s});}}return r;}
-function gizmoFrame(){
-  const A=affected();if(!A.length)return null;const mn=[Infinity,Infinity,Infinity],mx=[-Infinity,-Infinity,-Infinity];let n=[0,0,0];
-  for(const {o,verts} of A){const it=verts||o.mesh.v.keys();for(const i of it){const p=o.mesh.v[i];for(let k=0;k<3;k++){if(p[k]<mn[k])mn[k]=p[k];if(p[k]>mx[k])mx[k]=p[k];}}
-    if(S.orient==='normal'&&verts){const c=SEL.comps.get(o.id);
-      if(c.f.size)c.f.forEach(f=>{if(o.mesh.f[f])n=vadd(n,o.mesh.faceNormal(f));});
-      else verts.forEach(v=>n=vadd(n,o.mesh.vertNormal(v)));}}
-  const c=vlerp(mn,mx,.5);let axes=[[1,0,0],[0,1,0],[0,0,1]];
-  if(S.orient==='normal'&&vlen(n)>1e-6){const z=vnorm(n);let x=vcross([0,0,1],z);if(vlen(x)<1e-3)x=[1,0,0];x=vnorm(x);const y=vcross(z,x);axes=[x,y,z];}
-  return {c,axes};}
-let GZ=null;
-function setGZ(v){GZ=v;}
-function gizmoHandles(vp,G){
-  if(!G||S.tool==='select')return [];const c=G.c,pc=project(vp,c);if(!pc)return [];
-  const L=wpp(vp,c)*92,H=[],t=S.tool,f=vp.b.f;
-  for(let i=0;i<3;i++){const a=G.axes[i];
-    if(t==='move'||t==='gumball'){const pe=project(vp,vadd(c,vmul(a,L)));if(pe)H.push({id:'m'+i,type:'mv-axis',axis:i,kind:'arrow',p0:pc,p1:pe});}
-    if(t==='scale'||t==='gumball'){const pb=project(vp,vadd(c,vmul(a,L*(t==='gumball'?.6:1))));if(pb)H.push({id:'s'+i,type:'sc-axis',axis:i,kind:'box',p:pb,p0:pc});}
-    if(t==='rotate'||t==='gumball'){const j=(i+1)%3,k=(i+2)%3;let aj=G.axes[j],ak=G.axes[k];const pts=[];
-      if(t==='rotate'){for(let s=0;s<=64;s++){const th=s/64*Math.PI*2;const q=project(vp,vadd(c,vadd(vmul(aj,Math.cos(th)*L*.85),vmul(ak,Math.sin(th)*L*.85))));if(q)pts.push(q);}}
-      else{if(vdot(aj,f)>0)aj=vmul(aj,-1);if(vdot(ak,f)>0)ak=vmul(ak,-1);for(let s=0;s<=20;s++){const th=s/20*Math.PI/2;const q=project(vp,vadd(c,vadd(vmul(aj,Math.cos(th)*L*.78),vmul(ak,Math.sin(th)*L*.78))));if(q)pts.push(q);}}
-      H.push({id:'r'+i,type:'rot',axis:i,kind:'poly',pts});}
-    if(t==='move'){const j=(i+1)%3,k=(i+2)%3,aj=G.axes[j],ak=G.axes[k],q=[[.22,.22],[.4,.22],[.4,.4],[.22,.4]].map(([u,v])=>project(vp,vadd(c,vadd(vmul(aj,u*L),vmul(ak,v*L)))));
-      if(q.every(Boolean))H.push({id:'p'+i,type:'mv-plane',axis:i,kind:'quad',pts:q});}}
-  if(t==='rotate'){const pts=[];for(let s=0;s<=64;s++){const th=s/64*Math.PI*2;pts.push([pc[0]+Math.cos(th)*104,pc[1]+Math.sin(th)*104]);}H.push({id:'rv',type:'rot-view',kind:'poly',pts,view:true});}
-  if(t==='scale')H.push({id:'u',type:'sc-uni',kind:'box',p:pc,big:true});
-  if(t==='move'||t==='gumball')H.push({id:'c',type:'mv-free',kind:'dot',p:pc});
-  return H;}
-function hitHandle(H,x,y){
-  for(const kind of ['dot','box','quad','arrow','poly'])for(const h of H){if(h.kind!==kind)continue;
-    if(kind==='dot'&&Math.hypot(h.p[0]-x,h.p[1]-y)<10)return h;
-    if(kind==='box'&&Math.abs(h.p[0]-x)<(h.big?10:8)&&Math.abs(h.p[1]-y)<(h.big?10:8))return h;
-    if(kind==='quad'&&pointInPoly(x,y,h.pts))return h;
-    if(kind==='arrow'&&segDist(x,y,h.p0,h.p1)[0]<7&&Math.hypot(x-h.p0[0],y-h.p0[1])>12)return h;
-    if(kind==='poly'){for(let i=0;i<h.pts.length-1;i++)if(segDist(x,y,h.pts[i],h.pts[i+1])[0]<6)return h;}}
-  return null;}
-function pointInPoly(x,y,P){let ins=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const a=P[i],b=P[j];if((a[1]>y)!==(b[1]>y)&&x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])ins=!ins;}return ins;}
-
-/* ---------- transform drag ---------- */
-let DRAG=null;
-function setDrag(v){DRAG=v;}
-function softWeights(o,sel){const w=new Map();sel.forEach(v=>w.set(v,1));if(!S.soft)return w;const R=S.softR,sp=[...sel].map(v=>o.mesh.v[v]);
-  o.mesh.v.forEach((p,i)=>{if(sel.has(i))return;let d=Infinity;for(const q of sp){const dd=vdist2(p,q);if(dd<d)d=dd;}d=Math.sqrt(d);if(d<R)w.set(i,0.5*(1+Math.cos(Math.PI*d/R)));});return w;}
-function collectItems(){
-  const items=[];
-  for(const {o,verts} of affected()){
-    let w;if(!verts){w=new Map();o.mesh.v.forEach((_,i)=>w.set(i,1));}else w=softWeights(o,verts);
-    const ax=S.symAxis,useSym=S.sym&&!!verts;let mi=null;const tol=Math.max(1e-4,S.weldTol*0.5);
-    if(useSym){mi=mirrorMap(o.mesh,ax,tol);for(const v of [...w.keys()]){const j=mi[v];if(j>=0&&j!==v&&w.has(j)&&o.mesh.v[v][ax]<0)w.delete(v);}}
-    const idx=[...w.keys()];
-    items.push({o,idx,orig:idx.map(i=>o.mesh.v[i].slice()),w:idx.map(i=>w.get(i)),
-      mir:idx.map(i=>useSym&&mi[i]>=0&&mi[i]!==i?mi[i]:-1),plane:idx.map(i=>useSym&&(mi[i]===i||Math.abs(o.mesh.v[i][ax])<tol)),ax});}
-  return items;}
-function applyXform(fn){
-  for(const it of DRAG.items){const V=it.o.mesh.v;
-    for(let k=0;k<it.idx.length;k++){const p0=it.orig[k],p1=fn(p0),w=it.w[k];const p=w>=1?p1:vlerp(p0,p1,w);if(it.plane[k])p[it.ax]=0;V[it.idx[k]]=p;
-      if(it.mir[k]>=0){const q=p.slice();q[it.ax]=-q[it.ax];V[it.mir[k]]=q;}}
-    markDirty(it.o);}
-}
-function beginXform(vp,h,x,y){
-  const G=gizmoFrame();if(!G)return false;pushUndo();
-  DRAG={vp,h,G:{c:G.c.slice(),axes:G.axes.map(a=>a.slice())},items:collectItems(),x0:x,y0:y};
-  const D=DRAG,c=D.G.c,a=h.axis!==undefined?D.G.axes[h.axis]:null;
-  if(h.type==='mv-axis'||h.type==='sc-axis'){D.t0=axisParam(vp,x,y,c,a);if(D.t0===null)D.t0=1e-3;if(h.type==='sc-axis'&&Math.abs(D.t0)<1e-6)D.t0=1e-3;}
-  else if(h.type==='mv-plane'){D.n=a;D.p0=planeHit(vp,x,y,c,a);}
-  else if(h.type==='mv-free'){const f=vp.b.f;D.n=(vp.proj==='persp'&&Math.abs(f[2])>0.22)?[0,0,1]:f;D.p0=planeHit(vp,x,y,c,D.n);}
-  else if(h.type==='rot'){D.screen=Math.abs(vdot(vpRay(vp,x,y).d,a))<0.12;const p=planeHit(vp,x,y,c,a);D.v0=p?vsub(p,c):null;if(!D.v0)D.screen=true;}
-  else if(h.type==='rot-view'){const pc=project(vp,c);D.pc=pc;D.a0=Math.atan2(-(y-pc[1]),x-pc[0]);}
-  return true;}
-function updateXform(x,y,ev){
-  const D=DRAG,vp=D.vp,c=D.G.c,h=D.h,snap=S.snap!==!!ev.altKey;let txt='';
-  const a=h.axis!==undefined?D.G.axes[h.axis]:null;const sg=v=>snap?Math.round(v/S.grid)*S.grid:v;
-  if(h.type==='mv-axis'){const t=axisParam(vp,x,y,c,a);if(t===null)return;const d=sg(t-D.t0);D.delta=vmul(a,d);applyXform(p=>vadd(p,vmul(a,d)));txt=`Move ${AX[h.axis]} ${d.toFixed(3)}`;}
-  else if(h.type==='mv-plane'||h.type==='mv-free'){const p=planeHit(vp,x,y,c,D.n);if(!p||!D.p0)return;let d=vsub(p,D.p0);if(snap)d=d.map(sg);D.delta=d;applyXform(q=>vadd(q,d));txt=`Move ${d.map(v=>v.toFixed(3)).join(', ')}`;}
-  else if(h.type==='rot'||h.type==='rot-view'){let ang,ax=a;
-    if(h.type==='rot-view'){ax=vmul(vp.b.f,-1);ang=Math.atan2(-(y-D.pc[1]),x-D.pc[0])-D.a0;}
-    else if(D.screen)ang=(x-D.x0)*0.01;
-    else{const p=planeHit(vp,x,y,c,a);if(!p)return;const v=vsub(p,c);ang=Math.atan2(vdot(vcross(D.v0,v),a),vdot(D.v0,v));}
-    if(snap)ang=Math.round(ang/(S.angle*D2R))*S.angle*D2R;applyXform(p=>rotateAxis(p,c,ax,ang));txt=`Rotate ${h.type==='rot'?AX[h.axis]:'view'} ${(ang/D2R).toFixed(1)}°`;}
-  else if(h.type==='sc-axis'){const t=axisParam(vp,x,y,c,a);if(t===null)return;let s=t/D.t0;if(snap)s=Math.round(s*10)/10;applyXform(p=>vadd(p,vmul(a,(s-1)*vdot(vsub(p,c),a))));txt=`Scale ${AX[h.axis]} ×${s.toFixed(3)}`;}
-  else if(h.type==='sc-uni'){let s=Math.max(0.001,1+((x-D.x0)-(y-D.y0))/150);if(snap)s=Math.max(.1,Math.round(s*10)/10);applyXform(p=>vadd(c,vmul(vsub(p,c),s)));txt=`Scale ×${s.toFixed(3)}`;}
-  msg(txt);requestRender();}
-function endXform(){DRAG=null;refreshProps();scheduleSave();requestRender();}
-function cancelXform(){if(!DRAG)return;applyXform(p=>p);UNDO.pop();DRAG=null;msg('Transform cancelled');requestRender();}
-
-/* ================= Overlay drawing ================= */
-const HOVC='#0a8fd6';
-export function drawOverlay(){
-  const dpr=ov.width/Math.max(W,1);ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,H);
-  setGZ(DRAG||(typeof ITOOL!=='undefined'&&ITOOL)?null:gizmoFrame());
-  for(const vp of VPS){if(!vp.rect)continue;const r=vp.rect;ctx.save();ctx.beginPath();ctx.rect(r.x,r.y,r.w,r.h);ctx.clip();
-    if(S.soft){for(const o of DOC.objects){if(!isPickable(o))continue;const sv=selVertsOf(o);if(!sv.size)continue;const w=softWeights(o,sv);
-      for(const [i,wt] of w){if(wt>=1)continue;const q=project(vp,o.mesh.v[i]);if(!q)continue;ctx.fillStyle=`hsla(${20+wt*30},100%,52%,${.35+.6*wt})`;ctx.beginPath();ctx.arc(q[0],q[1],2+3*wt,0,7);ctx.fill();}}}
-    for(const [id,c] of SEL.comps){const o=objById(id);if(!o||!isVisible(o))continue;
-      if(c.f.size&&(vp.display==='wire')){ctx.strokeStyle='#e0a800';ctx.lineWidth=2;for(const f of c.f){const F=o.mesh.f[f];if(!F)continue;const P=F.map(v=>project(vp,o.mesh.v[v]));if(P.some(p=>!p))continue;ctx.beginPath();P.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.closePath();ctx.fillStyle='rgba(255,194,26,.2)';ctx.fill();ctx.stroke();}}
-      if(c.e.size){ctx.strokeStyle='#ffb800';ctx.lineWidth=3.2;ctx.lineCap='round';ctx.beginPath();for(const k of c.e){const [a,b]=eparse(k);if(!o.mesh.v[a]||!o.mesh.v[b])continue;const p=project(vp,o.mesh.v[a]),q=project(vp,o.mesh.v[b]);if(!p||!q)continue;ctx.moveTo(p[0],p[1]);ctx.lineTo(q[0],q[1]);}ctx.stroke();}
-      if(c.v.size){ctx.fillStyle='#ffc21a';ctx.strokeStyle='#6b4a00';ctx.lineWidth=1;for(const v of c.v){const p=o.mesh.v[v];if(!p)continue;const q=project(vp,p);if(!q)continue;ctx.fillRect(q[0]-4,q[1]-4,8,8);ctx.strokeRect(q[0]-4,q[1]-4,8,8);}}}
-    const hc=HOVER.comp;if(hc&&!DRAG&&HOVER.vp===vp&&objById(hc.o.id)){const o=hc.o;ctx.strokeStyle=HOVC;ctx.lineWidth=2.4;
-      if(hc.t==='v'&&o.mesh.v[hc.id]){const q=project(vp,o.mesh.v[hc.id]);if(q){ctx.beginPath();ctx.arc(q[0],q[1],6,0,7);ctx.stroke();}}
-      else if(hc.t==='e'){const [a,b]=eparse(hc.id);if(o.mesh.v[a]&&o.mesh.v[b]){const p=project(vp,o.mesh.v[a]),q=project(vp,o.mesh.v[b]);if(p&&q){ctx.beginPath();ctx.moveTo(p[0],p[1]);ctx.lineTo(q[0],q[1]);ctx.stroke();}}}
-      else if(hc.t==='f'&&o.mesh.f[hc.id]){const P=o.mesh.f[hc.id].map(v=>project(vp,o.mesh.v[v]));if(P.every(Boolean)){ctx.setLineDash([5,4]);ctx.beginPath();P.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.closePath();ctx.stroke();ctx.setLineDash([]);}}}
-    const G=DRAG?{c:DRAG.delta?vadd(DRAG.G.c,DRAG.delta):DRAG.G.c,axes:DRAG.G.axes}:GZ;
-    if(G)drawHandles(gizmoHandles(vp,G),DRAG?DRAG.h.id:(HOVER.vp===vp&&HOVER.handle?HOVER.handle.id:null));
-    const ox=r.x+34,oy=r.y+r.h-(r.y+r.h>=H-4?74:34);[[1,0,0],[0,1,0],[0,0,1]].forEach((a,i)=>{const sx=vdot(a,vp.b.r),sy=-vdot(a,vp.b.u);if(Math.hypot(sx,sy)<0.05)return;ctx.strokeStyle=AXC[i];ctx.lineWidth=2.2;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(ox,oy);ctx.lineTo(ox+sx*22,oy+sy*22);ctx.stroke();ctx.fillStyle=AXC[i];ctx.font='600 10px '+getComputedStyle(document.body).fontFamily;ctx.fillText(AX[i],ox+sx*29-3,oy+sy*29+3);});
-    ctx.restore();
-    if(S.layout==='quad'){const act=VPS.indexOf(vp)===S.active;ctx.strokeStyle=act?'rgba(22,25,31,.55)':'rgba(22,25,31,.12)';ctx.lineWidth=act?1.5:1;ctx.strokeRect(r.x+.5,r.y+.5,r.w-1,r.h-1);}
-  }
-  if(typeof drawITool==='function')drawITool();
-  if(PTR&&PTR.kind==='box'){const x0=PTR.sx,y0=PTR.sy,x1=PTR.x,y1=PTR.y,cross=x1<x0;ctx.save();ctx.strokeStyle='#1d2433';ctx.lineWidth=1;ctx.setLineDash(cross?[5,4]:[]);
-    ctx.fillStyle=cross?'rgba(40,199,111,.08)':'rgba(31,123,255,.08)';ctx.fillRect(Math.min(x0,x1),Math.min(y0,y1),Math.abs(x1-x0),Math.abs(y1-y0));ctx.strokeRect(Math.min(x0,x1)+.5,Math.min(y0,y1)+.5,Math.abs(x1-x0),Math.abs(y1-y0));ctx.restore();}
-}
-function drawHandles(Hs,hot){
-  for(const h of Hs){const col=h.id===hot?'#ffb800':(h.axis!==undefined?AXC[h.axis]:(h.view?'#9aa3b5':'#ffffff'));ctx.strokeStyle=col;ctx.fillStyle=col;
-    if(h.kind==='arrow'){ctx.lineWidth=2.6;ctx.beginPath();ctx.moveTo(h.p0[0],h.p0[1]);ctx.lineTo(h.p1[0],h.p1[1]);ctx.stroke();const ang=Math.atan2(h.p1[1]-h.p0[1],h.p1[0]-h.p0[0]);
-      ctx.beginPath();ctx.moveTo(h.p1[0]+Math.cos(ang)*11,h.p1[1]+Math.sin(ang)*11);ctx.lineTo(h.p1[0]+Math.cos(ang+2.6)*8,h.p1[1]+Math.sin(ang+2.6)*8);ctx.lineTo(h.p1[0]+Math.cos(ang-2.6)*8,h.p1[1]+Math.sin(ang-2.6)*8);ctx.closePath();ctx.fill();}
-    else if(h.kind==='box'){const s=h.big?9:6;if(!h.big&&h.p0){ctx.lineWidth=1.4;ctx.globalAlpha=.5;ctx.beginPath();ctx.moveTo(h.p0[0],h.p0[1]);ctx.lineTo(h.p[0],h.p[1]);ctx.stroke();ctx.globalAlpha=1;}ctx.fillRect(h.p[0]-s,h.p[1]-s,2*s,2*s);ctx.strokeStyle='rgba(0,0,0,.35)';ctx.lineWidth=1;ctx.strokeRect(h.p[0]-s+.5,h.p[1]-s+.5,2*s-1,2*s-1);}
-    else if(h.kind==='quad'){ctx.globalAlpha=h.id===hot?.7:.38;ctx.beginPath();h.pts.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.closePath();ctx.fill();ctx.globalAlpha=1;}
-    else if(h.kind==='poly'){ctx.lineWidth=h.view?1.6:3;ctx.beginPath();h.pts.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.stroke();}
-    else if(h.kind==='dot'){ctx.beginPath();ctx.arc(h.p[0],h.p[1],6.5,0,7);ctx.fillStyle=h.id===hot?'#ffb800':'#ffffff';ctx.fill();ctx.strokeStyle='rgba(0,0,0,.5)';ctx.lineWidth=1.2;ctx.stroke();}}
-}
-/* ================= Messages ================= */
-export function msg(t){$('#msg').textContent=t||'';}
-function toast(t){const el=$('#toast');el.textContent=t;el.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove('show'),2000);msg(t);}
-const C3=(v,e,f)=>({v:v||new Set(),e:e||new Set(),f:f||new Set()});
+import { affected, gizmoFrame, gizmoHandles, hitHandle } from './tools/gizmo.js';
+import { DRAG, applyXform, beginXform, cancelXform, collectItems, endXform, setDrag, updateXform } from './tools/transform.js';
+import { C3, msg, toast } from './ui/messages.js';
 
 /* ================= Operation wrappers ================= */
 function compTargets(){const r=[];for(const [id,c] of SEL.comps){const o=objById(id);if(o&&isPickable(o)&&!o.curve&&!cEmpty(c))r.push([o,c]);}return r;}
@@ -259,7 +133,7 @@ function openRevolveDialog(){
       const axis=[0,0,0];axis[ax]=1;fromCurves('SubD revolve created',()=>C.map(c=>[CurveOps.revolve(crvIn(c),axis,seg,ang),'Revolve']));};});}
 
 /* ================= Interactive tools: Curve (interpolate points) & Cut ================= */
-let ITOOL=null;
+export let ITOOL=null;
 function startITool(kind){if(ITOOL)finishITool();
   ITOOL=kind==='cut'?{kind,chain:null,hover:null,undo:false}:{kind,pts:[],cursor:null,closed:false};
   msg(kind==='cut'?'Cut: click edges or points to insert points — two points on one face split it · Enter or right-click to finish':'Curve: click points on the construction plane · click the first point to close · Enter or right-click to finish · Backspace removes the last point');
@@ -282,7 +156,7 @@ function iToolClick(vp,x,y){const t=ITOOL;
   if(!t.undo){pushUndo();t.undo=true;}const m=c.o.mesh;const v=c.v!==undefined?c.v:Ops.splitEdge(m,c.a,c.b,c.t);
   if(t.chain&&t.chain.o===c.o&&t.chain.v!==v&&!m.topo().emap.has(ekey(t.chain.v,v))){if(!Ops.splitFaceBetween(m,t.chain.v,v))msg('Cut: those points are not on one face — started a new cut');else msg('Cut: face split · keep clicking, Enter to finish');}
   t.chain={o:c.o,v};t.hover=null;markDirty(c.o);requestRender();}
-function drawITool(){const t=ITOOL;if(!t)return;
+export function drawITool(){const t=ITOOL;if(!t)return;
   for(const vp of VPS){if(!vp.rect)continue;const r=vp.rect;ctx.save();ctx.beginPath();ctx.rect(r.x,r.y,r.w,r.h);ctx.clip();
     if(t.kind==='curve'){const pts=t.pts.slice();if(t.cursor&&HOVER.vp===vp)pts.push(t.cursor);
       if(pts.length>=2){const sp=sampleCurve(pts,false,12).map(p=>project(vp,p));ctx.strokeStyle='#16191f';ctx.lineWidth=1.6;ctx.beginPath();let m=false;sp.forEach(q=>{if(!q)return;m?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1]);m=true;});ctx.stroke();}
@@ -390,7 +264,7 @@ function findCmd(name){name=name.trim().toLowerCase().replace(/^[_\-!]+/,'');if(
 function setTool(t){S.tool=t;refreshToolbar();requestRender();msg({select:'Select',gumball:'Gumball',move:'Move',rotate:'Rotate',scale:'Scale'}[t]+' tool');}
 
 /* ================= Input ================= */
-let PTR=null;
+export let PTR=null;
 function resetPointer(){PTR=null;}
 function localXY(e){const r=ov.getBoundingClientRect();return {x:e.clientX-r.left,y:e.clientY-r.top};}
 function vpAt(x,y){return VPS.find(v=>v.rect&&x>=v.rect.x&&x<v.rect.x+v.rect.w&&y>=v.rect.y&&y<v.rect.y+v.rect.h);}
