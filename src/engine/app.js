@@ -12,78 +12,11 @@ import { CurveOps, sampleCurve } from './mesh/curves.js';
 import { AX, AXC, DOC, HOVER, REDO, S, SEL, TYPE, UNDO, addCurve, addObject, isPickable, isSub, isVisible, layerOf, markDirty, newDoc, objById, pushUndo, redo, removeObject, restore, scheduleSave, snapshot, undo } from './state/doc.js';
 import { $ } from './dom.js';
 import { buildGrids, ctx, ov } from './view/scene.js';
-import { rebuildFhi } from './view/visuals.js';
 import { DISPLAYS, PRESETS, VPS, axisParam, cplaneN, planeHit, project, pushView, setView, updateCam, viewState, vpRay, wpp } from './view/viewports.js';
 import { navPan, navRotate, navZoom, zoomAt, zoomBox } from './view/navigation.js';
 import { H, W, layout, layoutLabels, requestRender, toggleMax } from './view/render.js';
-
-/* ================= Selection helpers ================= */
-function cs(o){let c=SEL.comps.get(o.id);if(!c){c={v:new Set(),e:new Set(),f:new Set()};SEL.comps.set(o.id,c);}return c;}
-const cEmpty=c=>!c||(!c.v.size&&!c.e.size&&!c.f.size);
-function selVertsOf(o){const c=SEL.comps.get(o.id),r=new Set();if(!c)return r;
-  c.v.forEach(v=>{if(v<o.mesh.v.length)r.add(v);});
-  c.e.forEach(k=>{const [a,b]=eparse(k);r.add(a);r.add(b);});
-  c.f.forEach(f=>{if(o.mesh.f[f])o.mesh.f[f].forEach(v=>r.add(v));});
-  return r;}
-function selSummary(){const s={objs:0,v:0,e:0,f:0,bE:0,compObjs:0,crv:0,cv:0,closedCrv:0};
-  for(const id of SEL.objs){const o=objById(id);if(o&&isPickable(o)){if(o.curve){s.crv++;if(o.curve.closed)s.closedCrv++;}else s.objs++;}}
-  for(const [id,c] of SEL.comps){const o=objById(id);if(!o||cEmpty(c))continue;if(o.curve){s.cv+=c.v.size;continue;}s.compObjs++;s.v+=c.v.size;s.e+=c.e.size;s.f+=c.f.size;
-    if(c.e.size){const t=o.mesh.topo();c.e.forEach(k=>{const e=t.emap.get(k);if(e!==undefined&&t.eFaces[e].length===1)s.bE++;});}}
-  return s;}
-function selCount(){const s=selSummary();return s.objs+s.v+s.e+s.f+s.crv+s.cv;}
-function selClear(){SEL.objs.clear();SEL.comps.clear();}
-function onSelChange(){for(const o of DOC.objects)rebuildFhi(o);refreshProps();refreshRibbonState();requestRender();}
-function sanitizeSel(){
-  for(const [id,c] of SEL.comps){const o=objById(id);if(!o||!isPickable(o)){SEL.comps.delete(id);continue;}
-    const t=o.mesh.topo();for(const x of [...c.v])if(!(x<o.mesh.v.length))c.v.delete(x);for(const x of [...c.f])if(!o.mesh.f[x])c.f.delete(x);for(const x of [...c.e])if(!t.emap.has(x))c.e.delete(x);
-    if(cEmpty(c))SEL.comps.delete(id);}
-  for(const id of [...SEL.objs]){const o=objById(id);if(!o||!isPickable(o))SEL.objs.delete(id);}
-}
-// items: {o} for objects, {o,t:'v'|'e'|'f',id} for sub-objects
-function selApply(items,mod){
-  if(mod==='replace')selClear();
-  for(const it of items){
-    if(!it.t){if(mod==='remove')SEL.objs.delete(it.o.id);else if(mod==='toggle'&&SEL.objs.has(it.o.id))SEL.objs.delete(it.o.id);else SEL.objs.add(it.o.id);}
-    else{const s=cs(it.o)[it.t];if(mod==='remove')s.delete(it.id);else if(mod==='toggle'&&s.has(it.id))s.delete(it.id);else s.add(it.id);}}
-  for(const [id,c] of SEL.comps)if(cEmpty(c))SEL.comps.delete(id);
-  onSelChange();
-}
-function isSelected(hit){if(!hit)return false;if(!hit.t)return SEL.objs.has(hit.o.id);const c=SEL.comps.get(hit.o.id);return !!(c&&c[hit.t].has(hit.id));}
-function setMode(m){if(S.mode===m)return;S.mode=m;HOVER.comp=null;onSelChange();refreshToolbar();msg(m==='object'?'Object selection':`Picking ${m}s · Ctrl+Shift+click picks any sub-object`);}
-
-/* ================= Picking ================= */
-const rc=new THREE.Raycaster();
-function raycast(vp,x,y){const {o,d}=vpRay(vp,x,y);rc.ray.origin.set(...o);rc.ray.direction.set(...d);rc.near=0;rc.far=Infinity;
-  const ms=DOC.objects.filter(q=>isPickable(q)&&q.vis&&!q.curve).map(q=>q.vis.surf);const h=rc.intersectObjects(ms,false);
-  if(!h.length)return null;return {o:h[0].object.userData.obj,tri:h[0].faceIndex,point:[h[0].point.x,h[0].point.y,h[0].point.z]};}
-function pickVertex(vp,x,y,R=11){let best=null,bd=R,bz=Infinity;
-  for(const o of DOC.objects){if(!isPickable(o))continue;o.mesh.v.forEach((p,i)=>{const q=project(vp,p);if(!q)return;const d=Math.hypot(q[0]-x,q[1]-y);if(d<bd-2||(d<bd+2&&q[2]<bz&&d<R)){bd=Math.min(bd,d);bz=q[2];best={o,t:'v',id:i};}});}
-  return best;}
-function segDist(px,py,a,b){const dx=b[0]-a[0],dy=b[1]-a[1],l=dx*dx+dy*dy;let t=l?((px-a[0])*dx+(py-a[1])*dy)/l:0;t=clamp(t,0,1);return [Math.hypot(px-a[0]-dx*t,py-a[1]-dy*t),t];}
-function pickEdge(vp,x,y,R=8){let best=null,bd=R;
-  for(const o of DOC.objects){if(!isPickable(o))continue;const pr=o.mesh.v.map(p=>project(vp,p));o.mesh.topo().edges.forEach(([a,b])=>{if(!pr[a]||!pr[b])return;const [d]=segDist(x,y,pr[a],pr[b]);if(d<bd){bd=d;best={o,t:'e',id:ekey(a,b)};}});}
-  return best;}
-function pickFace(vp,x,y){const h=raycast(vp,x,y);if(!h||!h.o.disp)return null;return {o:h.o,t:'f',id:h.o.disp.triFace[h.tri]};}
-function pickWire(vp,x,y){let best=null,bd=6;for(const o of DOC.objects){if(!isPickable(o)||!o.disp)continue;const w=o.disp.wire;
-    for(let i=0;i<w.length;i+=6){const a=project(vp,[w[i],w[i+1],w[i+2]]),b=project(vp,[w[i+3],w[i+4],w[i+5]]);if(!a||!b)continue;const [d]=segDist(x,y,a,b);if(d<bd){bd=d;best={o};}}}return best;}
-function pickCurrent(vp,x,y){if(S.mode==='object'){const h=raycast(vp,x,y);return h?{o:h.o}:pickWire(vp,x,y);}
-  if(S.mode==='vertex')return pickVertex(vp,x,y);if(S.mode==='edge')return pickEdge(vp,x,y);return pickFace(vp,x,y);}
-// Rhino Ctrl+Shift: nearest control point, then edge, then face — regardless of the current mode
-function pickAnyComponent(vp,x,y){return pickVertex(vp,x,y,8)||pickEdge(vp,x,y,6)||pickFace(vp,x,y);}
-function segRect(a,b,r){if(inR(a,r)||inR(b,r))return true;const c=[[r.x0,r.y0],[r.x1,r.y0],[r.x1,r.y1],[r.x0,r.y1]];for(let i=0;i<4;i++)if(segX(a,b,c[i],c[(i+1)%4]))return true;return false;}
-function inR(p,r){return p&&p[0]>=r.x0&&p[0]<=r.x1&&p[1]>=r.y0&&p[1]<=r.y1;}
-function segX(a,b,c,d){const o=(p,q,r)=>Math.sign((q[0]-p[0])*(r[1]-p[1])-(q[1]-p[1])*(r[0]-p[0]));return o(a,b,c)!==o(a,b,d)&&o(c,d,a)!==o(c,d,b);}
-function boxSelect(vp,x0,y0,x1,y1,mod,type){
-  const cross=x1<x0,r={x0:Math.min(x0,x1),x1:Math.max(x0,x1),y0:Math.min(y0,y1),y1:Math.max(y0,y1)};const items=[];
-  for(const o of DOC.objects){if(!isPickable(o))continue;const pr=o.mesh.v.map(p=>project(vp,p));
-    if(type==='object'){let all=true,any=false;pr.forEach(p=>{if(inR(p,r))any=true;else all=false;});
-      if(cross&&!any)any=o.mesh.topo().edges.some(([a,b])=>pr[a]&&pr[b]&&segRect(pr[a],pr[b],r));
-      if(cross?any:all)items.push({o});}
-    else if(type==='vertex')pr.forEach((p,i)=>{if(inR(p,r))items.push({o,t:'v',id:i});});
-    else if(type==='edge')o.mesh.topo().edges.forEach(([a,b])=>{if(!pr[a]||!pr[b])return;if(cross?segRect(pr[a],pr[b],r):(inR(pr[a],r)&&inR(pr[b],r)))items.push({o,t:'e',id:ekey(a,b)});});
-    else o.mesh.f.forEach((f,i)=>{const ins=f.map(v=>inR(pr[v],r));if(cross?ins.some(Boolean):ins.every(Boolean))items.push({o,t:'f',id:i});});}
-  selApply(items,mod);msg(`${items.length} ${type==='object'?'object':type}${items.length===1?'':'s'} ${mod==='remove'?'deselected':'selected'}`);
-}
+import { cEmpty, cs, isSelected, onSelChange, sanitizeSel, selApply, selClear, selCount, selSummary, selVertsOf, setMode } from './select/selection.js';
+import { boxSelect, pickAnyComponent, pickCurrent, pickEdge, pickFace, pickVertex, segDist } from './select/picking.js';
 
 /* ================= Gumball / gizmo ================= */
 function affected(){ // [{o, verts:Set|null(all)}]
@@ -648,7 +581,7 @@ function buildRibbon(){
   tg.onclick=()=>{hideTip();cr.classList.toggle('open');tg.classList.toggle('lit',cr.classList.contains('open'));layoutChrome();};cr.append(tg);
   const lab=document.createElement('span');lab.className='rlabel';lab.textContent='Curves';cr.append(lab);CRVROW.forEach(([id,l])=>cr.append(mkPill(id,l)));
   refreshRibbonState();requestAnimationFrame(layoutChrome);}
-function refreshRibbonState(){const s=selSummary();document.querySelectorAll('.pill[id^="p-"]').forEach(b=>{const c=CMD[b.id.slice(2)];if(c)b.disabled=!!(c.avail&&!c.avail(s));});}
+export function refreshRibbonState(){const s=selSummary();document.querySelectorAll('.pill[id^="p-"]').forEach(b=>{const c=CMD[b.id.slice(2)];if(c)b.disabled=!!(c.avail&&!c.avail(s));});}
 function layoutChrome(){
   const rb=$('#ribbon'),wrap=$('#ribwrap');if(!rb||!wrap)return;const open=rb.classList.contains('open');
   wrap.querySelectorAll('.pill').forEach(p=>p.classList.remove('clip'));let hidden=0;
@@ -719,7 +652,7 @@ document.querySelectorAll('.panel .expand').forEach(b=>b.onclick=()=>setPanelMin
 $('#ribtoggle').onclick=()=>{hideTip();const rb=$('#ribbon');rb.classList.toggle('open');$('#ribtoggle').classList.toggle('lit',rb.classList.contains('open'));layoutChrome();};
 
 /* ================= Properties panel ================= */
-function refreshProps(){
+export function refreshProps(){
   const el=$('#propbody');if(!el)return;const s=selSummary();let h='';
   const T=objTargets();
   const TC=objTargets(false,true);

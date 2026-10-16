@@ -17,6 +17,8 @@ import './view/visuals.js';
 import './view/viewports.js';
 import './view/navigation.js';
 import './view/render.js';
+import './select/selection.js';
+import './select/picking.js';
 import './app.js';
 
 import { init } from './app.js';
