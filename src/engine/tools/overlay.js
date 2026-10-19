@@ -6,7 +6,8 @@ import { H, W } from '../view/render.js';
 import { selVertsOf } from '../select/selection.js';
 import { GZ, gizmoFrame, gizmoHandles, setGZ } from './gizmo.js';
 import { DRAG, softWeights } from './transform.js';
-import { ITOOL, PTR, drawITool } from '../app.js';
+import { ITOOL, drawITool } from './interactive.js';
+import { PTR } from '../app.js';
 
 /* ================= Overlay drawing ================= */
 const HOVC='#0a8fd6';

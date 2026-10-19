@@ -1,267 +1,27 @@
 import * as THREE from 'three';
-import { D2R, clamp, ekey, eparse, vadd, vlerp } from './math/vec.js';
+import { D2R, clamp, vadd } from './math/vec.js';
 import { meshFlat, subdivideLevels } from './mesh/subdivide.js';
-import { primBox, primCone, primCylinder, primPlane, primSphere, primTorus } from './mesh/primitives.js';
+import { primBox, primCylinder, primTorus } from './mesh/primitives.js';
 import { Ops } from './mesh/ops.js';
 import { meshToOBJ, parseOBJ } from './io/obj.js';
 import { makeZip } from './io/zip.js';
 import { meshFromTris, parseSTL, quadify } from './io/meshImport.js';
 import { cornerNormals, writeFBX } from './io/fbx.js';
 import { writeSTL } from './io/stl.js';
-import { CurveOps, sampleCurve } from './mesh/curves.js';
-import { AX, DOC, HOVER, REDO, S, SEL, TYPE, UNDO, addCurve, addObject, isPickable, isSub, isVisible, layerOf, markDirty, newDoc, objById, pushUndo, redo, removeObject, restore, scheduleSave, snapshot, undo } from './state/doc.js';
+import { AX, DOC, HOVER, S, SEL, UNDO, addObject, isPickable, isSub, isVisible, layerOf, markDirty, newDoc, pushUndo, restore, scheduleSave, snapshot } from './state/doc.js';
 import { $ } from './dom.js';
-import { buildGrids, ctx, ov } from './view/scene.js';
-import { DISPLAYS, PRESETS, VPS, cplaneN, planeHit, project, pushView, setView, updateCam, viewState } from './view/viewports.js';
+import { buildGrids, ov } from './view/scene.js';
+import { DISPLAYS, PRESETS, VPS, cplaneN, planeHit, pushView, setView, updateCam, viewState } from './view/viewports.js';
 import { navPan, navRotate, navZoom, zoomAt, zoomBox } from './view/navigation.js';
 import { layout, layoutLabels, requestRender, toggleMax } from './view/render.js';
-import { cEmpty, cs, isSelected, onSelChange, sanitizeSel, selApply, selClear, selCount, selSummary, setMode } from './select/selection.js';
-import { boxSelect, pickAnyComponent, pickCurrent, pickEdge, pickFace, pickVertex, segDist } from './select/picking.js';
-import { affected, gizmoFrame, gizmoHandles, hitHandle } from './tools/gizmo.js';
+import { cs, isSelected, onSelChange, sanitizeSel, selApply, selClear, selCount, selSummary, setMode } from './select/selection.js';
+import { boxSelect, pickAnyComponent, pickCurrent, pickEdge, pickFace, pickVertex } from './select/picking.js';
+import { gizmoFrame, gizmoHandles, hitHandle } from './tools/gizmo.js';
 import { DRAG, applyXform, beginXform, cancelXform, collectItems, endXform, setDrag, updateXform } from './tools/transform.js';
-import { C3, msg, toast } from './ui/messages.js';
-
-/* ================= Operation wrappers ================= */
-function compTargets(){const r=[];for(const [id,c] of SEL.comps){const o=objById(id);if(o&&isPickable(o)&&!o.curve&&!cEmpty(c))r.push([o,c]);}return r;}
-function objTargets(withComps=false,curves=false){const r=DOC.objects.filter(o=>SEL.objs.has(o.id)&&isPickable(o)&&(curves||!o.curve));if(withComps)compTargets().forEach(([o])=>{if(!r.includes(o))r.push(o);});return r;}
-function finishOp(snap,label){UNDO.push(snap);if(UNDO.length>80)UNDO.shift();REDO.length=0;scheduleSave();
-  for(const o of [...DOC.objects])if(o.curve?o.mesh.v.length<2:!o.mesh.f.length)removeObject(o);
-  sanitizeSel();onSelChange();refreshLayers();if(label)msg(label);}
-function errText(e){if(typeof e==='string')return e;console.error(e);return e.message||String(e);}
-function compOp(label,fn,filter){
-  const T=compTargets().filter(([o,c])=>!filter||filter(c));if(!T.length){toast('Nothing suitable selected');return false;}
-  const snap=snapshot();
-  try{for(const [o,c] of T){const r=fn(o.mesh,c,o);if(r){if(cEmpty(r))SEL.comps.delete(o.id);else SEL.comps.set(o.id,r);}markDirty(o);}}
-  catch(e){restore(snap);toast(errText(e));return false;}
-  finishOp(snap,label);return true;}
-function objOp(label,fn,need=1,withComps=false){
-  const T=objTargets(withComps);if(T.length<need){toast(need>1?`Select at least ${need} objects`:'Select an object first');return false;}
-  const snap=snapshot();
-  try{fn(T);T.forEach(o=>{if(DOC.objects.includes(o))markDirty(o);});}
-  catch(e){restore(snap);toast(errText(e));return false;}
-  finishOp(snap,label);return true;}
-function selOp(fn){const T=compTargets();if(!T.length){toast('Select sub-objects first');return;}
-  try{for(const [o,c] of T){const r=fn(o.mesh,c,o);if(r)SEL.comps.set(o.id,r);}}catch(e){toast(errText(e));}onSelChange();}
-
-/* ---------- helpers ---------- */
-function creaseEdges(m,c){const t=m.topo(),r=new Set(c.e);
-  t.edges.forEach(([a,b],e)=>{if(c.v.has(a)&&c.v.has(b))r.add(ekey(a,b));const fs=t.eFaces[e],n=fs.filter(f=>c.f.has(f)).length;if(n>=1&&n<fs.length)r.add(ekey(a,b));});return r;}
-const posKey=p=>p.map(x=>x.toFixed(6)).join(',');
-function deleteMixed(m,c){
-  const vPos=[...c.v].map(v=>posKey(m.v[v])),ePos=[...c.e].map(k=>eparse(k).map(v=>posKey(m.v[v])));
-  if(c.f.size)Ops.deleteFaces(m,c.f);
-  const look=()=>{const h=new Map();m.v.forEach((p,i)=>h.set(posKey(p),i));return h;};
-  if(ePos.length){const h=look(),keys=new Set();ePos.forEach(([a,b])=>{const ia=h.get(a),ib=h.get(b);if(ia!==undefined&&ib!==undefined)keys.add(ekey(ia,ib));});if(keys.size)Ops.dissolveEdges(m,keys);}
-  if(vPos.length){const h=look(),vs=new Set(vPos.map(k=>h.get(k)).filter(x=>x!==undefined));if(vs.size)Ops.dissolveVerts(m,vs);}
-  return C3();}
-function growShrink(grow){
-  selOp((m,c)=>{const t=m.topo(),r=C3(new Set(c.v),new Set(c.e),new Set(c.f));
-    if(grow){c.v.forEach(v=>t.vEdges[v].forEach(e=>{const [a,b]=t.edges[e];r.v.add(a);r.v.add(b);}));}
-    else for(const v of c.v)if(!t.vEdges[v].every(e=>{const [a,b]=t.edges[e];return c.v.has(a)&&c.v.has(b);}))r.v.delete(v);
-    if(c.f.size){const vs=new Set();c.f.forEach(f=>m.f[f].forEach(v=>vs.add(v)));
-      if(grow)vs.forEach(v=>t.vFaces[v].forEach(f=>r.f.add(f)));
-      else{const border=new Set();vs.forEach(v=>{if(t.vFaces[v].some(f=>!c.f.has(f)))border.add(v);});for(const f of c.f)if(m.f[f].some(v=>border.has(v)))r.f.delete(f);}}
-    if(c.e.size){const vs=new Set();c.e.forEach(k=>eparse(k).forEach(v=>vs.add(v)));
-      if(grow)vs.forEach(v=>t.vEdges[v].forEach(e=>{const [a,b]=t.edges[e];r.e.add(ekey(a,b));}));
-      else for(const k of c.e){if(!eparse(k).every(v=>t.vEdges[v].every(e=>{const [a,b]=t.edges[e];return c.e.has(ekey(a,b));})))r.e.delete(k);}}
-    return r;});}
-function allIds(o,t){if(t==='v')return o.mesh.v.map((_,i)=>i);if(t==='f')return o.mesh.f.map((_,i)=>i);return o.mesh.topo().edges.map(([a,b])=>ekey(a,b));}
-function selectAll(){if(S.mode==='object'){DOC.objects.filter(isPickable).forEach(o=>SEL.objs.add(o.id));}
-  else{const t=TYPE[S.mode];let T=compTargets().map(([o])=>o);if(!T.length)T=DOC.objects.filter(isPickable);T.forEach(o=>allIds(o,t).forEach(i=>cs(o)[t].add(i)));}onSelChange();}
-function invertSel(){if(S.mode==='object'){DOC.objects.filter(isPickable).forEach(o=>SEL.objs.has(o.id)?SEL.objs.delete(o.id):SEL.objs.add(o.id));}
-  else{const t=TYPE[S.mode];let T=compTargets().map(([o])=>o);if(!T.length)T=DOC.objects.filter(isPickable);T.forEach(o=>{const s=cs(o)[t],r=new Set();allIds(o,t).forEach(i=>{if(!s.has(i))r.add(i);});cs(o)[t]=r;});}
-  sanitizeSel();onSelChange();}
-function selBBox(onlySel){const mn=[Infinity,Infinity,Infinity],mx=[-Infinity,-Infinity,-Infinity];let any=false;
-  const add=p=>{any=true;for(let k=0;k<3;k++){mn[k]=Math.min(mn[k],p[k]);mx[k]=Math.max(mx[k],p[k]);}};
-  if(onlySel){for(const {o,verts} of affected()){if(verts)verts.forEach(v=>add(o.mesh.v[v]));else o.mesh.v.forEach(add);}}
-  if(!any)DOC.objects.filter(isVisible).forEach(o=>o.mesh.v.forEach(add));return any?{mn,mx}:null;}
-function activeVp(){return VPS[S.active];}
-let primCount={};
-function setPrimCount(v){primCount=v;}
-function create(kind){
-  const f={Box:()=>primBox(2,2),Sphere:()=>primSphere(1,2),Cylinder:()=>primCylinder(1,2,8,2),Cone:()=>primCone(1,2,8),Torus:()=>primTorus(1.5,.5,12,6),Plane:()=>primPlane(4,4,4)}[kind];
-  pushUndo();primCount[kind]=(primCount[kind]||0)+1;const o=addObject(f(),`${kind} ${primCount[kind]}`);
-  if(S.mode!=='object')setMode('object');selClear();SEL.objs.add(o.id);onSelChange();refreshLayers();toast(`${kind} created on “${layerOf(o).name}”`);}
-// append object b into object a (keeping b's selection), used by cross-object bridge
-function joinInto(a,b){const vo=a.mesh.v.length,fo=a.mesh.f.length;a.mesh=Ops.join([a.mesh,b.mesh]);const cb=SEL.comps.get(b.id),ca=cs(a);
-  if(cb){cb.v.forEach(v=>ca.v.add(v+vo));cb.e.forEach(k=>{const [x,y]=eparse(k);ca.e.add(ekey(x+vo,y+vo));});cb.f.forEach(f=>ca.f.add(f+fo));}removeObject(b);markDirty(a);}
-function bridge(){
-  const s=selSummary(),snap=snapshot();
-  try{const useF=s.f===2;const T=compTargets().filter(([o,c])=>useF?c.f.size:c.e.size);
-    if(!T.length)throw 'Select two faces, or open edges on two borders';
-    if(T.length>2)throw 'Bridge works between two objects at most';
-    const tgt=T[0][0];if(T.length===2)joinInto(tgt,T[1][0]);const c=cs(tgt);
-    if(useF){Ops.bridgeFaces(tgt.mesh,c.f);}else{Ops.bridgeEdges(tgt.mesh,c.e);}
-    SEL.comps.delete(tgt.id);markDirty(tgt);
-    finishOp(snap,T.length===2?'Bridged two objects into one':'Bridged');}
-  catch(e){restore(snap);toast(errText(e));}}
-
-function stitch(){
-  const s=selSummary(),snap=snapshot();
-  try{const useV=s.v===2&&s.bE<2;const T=compTargets().filter(([o,c])=>useV?c.v.size:c.e.size);
-    if(!T.length)throw 'Select two points, or open edges on two borders';if(T.length>2)throw 'Stitch works between two objects at most';
-    const tgt=T[0][0];if(T.length===2)joinInto(tgt,T[1][0]);const c=cs(tgt);
-    if(useV)Ops.mergeGroups(tgt.mesh,[[...c.v]]);else Ops.stitchEdges(tgt.mesh,c.e);
-    SEL.comps.delete(tgt.id);markDirty(tgt);finishOp(snap,T.length===2?'Stitched two objects together':'Stitched');}
-  catch(e){restore(snap);toast(errText(e));}}
-const radio=(name,opts,def)=>`<div class="opts">${opts.map(([v,l])=>`<label><input type="radio" name="${name}" value="${v}" ${v==def?'checked':''}>${l}</label>`).join('')}</div>`;
-const rval=(d,n)=>d.querySelector(`input[name=${n}]:checked`).value;
-function openMirrorDialog(){
-  const T=objTargets(true,true);if(!T.length)return toast('Select objects or curves to mirror');
-  openDialog(`<h3>Mirror</h3><p>Mirror ${T.length} object${T.length>1?'s':''} across a plane.</p>
-    <div class="dlab">Mirror plane</div>${radio('m-ax',[[0,'YZ (flip X)'],[1,'XZ (flip Y)'],[2,'XY (flip Z)']],S.symAxis)}
-    <div class="dlab">Plane passes through</div>${radio('m-at',[['o','World origin'],['c','Selection centre']],'o')}
-    <label class="dchk"><input type="checkbox" id="m-copy" checked> Keep the original (mirror a copy)</label>
-    <div class="drow"><button class="btn" id="m-cancel">Cancel</button><button class="btn primary" id="m-go">Mirror</button></div>`,d=>{
-    d.querySelector('#m-cancel').onclick=closeDialog;
-    d.querySelector('#m-go').onclick=()=>{const ax=+rval(d,'m-ax'),at=rval(d,'m-at'),copy=d.querySelector('#m-copy').checked;closeDialog();
-      const snap=snapshot();const G=gizmoFrame();const c=at==='o'||!G?[0,0,0]:G.c;const made=[];
-      for(const o of T){const pts=Ops.mirrorPoints(o.mesh.v,ax,c);
-        if(copy){const m=o.mesh.clone();m.v=pts;if(!o.curve)Ops.flip(m,null);made.push(addObject(m,o.name+' mirror',o.layer,o.curve?{...o.curve}:null));}
-        else{o.mesh.v=pts;if(!o.curve)Ops.flip(o.mesh,null);o.mesh.touch();markDirty(o);}}
-      if(made.length){selClear();made.forEach(o=>SEL.objs.add(o.id));if(S.mode!=='object')setMode('object');}
-      finishOp(snap,`Mirrored across ${['YZ','XZ','XY'][ax]}`);};});}
-function openRevolveDialog(){
-  const C=selCurves();if(!C.length)return toast('Select a profile curve');
-  openDialog(`<h3>SubD Revolve</h3><p>Revolve ${C.length} curve${C.length>1?'s':''} around an axis through the world origin.</p>
-    <div class="dlab">Axis</div>${radio('r-ax',[[0,'X'],[1,'Y'],[2,'Z']],2)}
-    <div class="dlab">Segments</div>${radio('r-seg',[[4,'4'],[6,'6'],[8,'8'],[12,'12'],[16,'16']],8)}
-    <div class="kv" style="padding:0"><label for="r-ang">Angle °</label><input class="fld" id="r-ang" value="360"></div>
-    <div class="drow"><button class="btn" id="r-cancel">Cancel</button><button class="btn primary" id="r-go">Revolve</button></div>`,d=>{
-    d.querySelector('#r-cancel').onclick=closeDialog;
-    d.querySelector('#r-go').onclick=()=>{const ax=+rval(d,'r-ax'),seg=+rval(d,'r-seg'),ang=clamp(parseFloat(d.querySelector('#r-ang').value)||360,1,360);closeDialog();
-      const axis=[0,0,0];axis[ax]=1;fromCurves('SubD revolve created',()=>C.map(c=>[CurveOps.revolve(crvIn(c),axis,seg,ang),'Revolve']));};});}
-
-/* ================= Interactive tools: Curve (interpolate points) & Cut ================= */
-export let ITOOL=null;
-function startITool(kind){if(ITOOL)finishITool();
-  ITOOL=kind==='cut'?{kind,chain:null,hover:null,undo:false}:{kind,pts:[],cursor:null,closed:false};
-  msg(kind==='cut'?'Cut: click edges or points to insert points — two points on one face split it · Enter or right-click to finish':'Curve: click points on the construction plane · click the first point to close · Enter or right-click to finish · Backspace removes the last point');
-  ov.style.cursor='crosshair';refreshToolbar();requestRender();}
-function finishITool(cancel){const t=ITOOL;if(!t)return;ITOOL=null;ov.style.cursor='default';
-  if(t.kind==='curve'){if(!cancel&&t.pts.length>=2){pushUndo();primCount.Curve=(primCount.Curve||0)+1;const o=addCurve(t.pts,t.closed,'Curve '+primCount.Curve);if(S.mode!=='object')setMode('object');selClear();SEL.objs.add(o.id);onSelChange();refreshLayers();toast(`${t.closed?'Closed':'Open'} curve with ${t.pts.length} points`);}
-    else msg('Curve cancelled');}
-  else{msg(t.undo?'Cut finished':'Cut cancelled');sanitizeSel();onSelChange();scheduleSave();}
-  requestRender();}
-function cutCandidate(vp,x,y){const v=pickVertex(vp,x,y,9);if(v&&!v.o.curve)return {o:v.o,v:v.id,p:v.o.mesh.v[v.id]};
-  let best=null,bd=10;for(const o of DOC.objects){if(!isPickable(o)||o.curve)continue;const pr=o.mesh.v.map(p=>project(vp,p));
-    o.mesh.topo().edges.forEach(([a,b])=>{if(!pr[a]||!pr[b])return;const [d,t]=segDist(x,y,pr[a],pr[b]);if(d<bd){bd=d;best={o,a,b,t:clamp(t,.03,.97)};}});}
-  if(best)best.p=vlerp(best.o.mesh.v[best.a],best.o.mesh.v[best.b],best.t);return best;}
-function curvePoint(vp,x,y){let p=planeHit(vp,x,y,[0,0,0],cplaneN(vp));if(p&&S.snap)p=p.map(v=>Math.round(v/S.grid)*S.grid);return p;}
-function iToolMove(vp,x,y){const t=ITOOL;if(t.kind==='curve')t.cursor=curvePoint(vp,x,y);else t.hover=cutCandidate(vp,x,y);HOVER.vp=vp;requestRender();}
-function iToolClick(vp,x,y){const t=ITOOL;
-  if(t.kind==='curve'){const p=curvePoint(vp,x,y);if(!p)return;if(t.pts.length>=3){const q=project(vp,t.pts[0]);if(q&&Math.hypot(q[0]-x,q[1]-y)<10){t.closed=true;finishITool();return;}}
-    t.pts.push(p);msg(`Curve: ${t.pts.length} point${t.pts.length>1?'s':''} · Enter or right-click to finish`);requestRender();return;}
-  const c=cutCandidate(vp,x,y);if(!c){msg('Cut: click on an edge or point of a SubD');return;}
-  if(!t.undo){pushUndo();t.undo=true;}const m=c.o.mesh;const v=c.v!==undefined?c.v:Ops.splitEdge(m,c.a,c.b,c.t);
-  if(t.chain&&t.chain.o===c.o&&t.chain.v!==v&&!m.topo().emap.has(ekey(t.chain.v,v))){if(!Ops.splitFaceBetween(m,t.chain.v,v))msg('Cut: those points are not on one face — started a new cut');else msg('Cut: face split · keep clicking, Enter to finish');}
-  t.chain={o:c.o,v};t.hover=null;markDirty(c.o);requestRender();}
-export function drawITool(){const t=ITOOL;if(!t)return;
-  for(const vp of VPS){if(!vp.rect)continue;const r=vp.rect;ctx.save();ctx.beginPath();ctx.rect(r.x,r.y,r.w,r.h);ctx.clip();
-    if(t.kind==='curve'){const pts=t.pts.slice();if(t.cursor&&HOVER.vp===vp)pts.push(t.cursor);
-      if(pts.length>=2){const sp=sampleCurve(pts,false,12).map(p=>project(vp,p));ctx.strokeStyle='#16191f';ctx.lineWidth=1.6;ctx.beginPath();let m=false;sp.forEach(q=>{if(!q)return;m?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1]);m=true;});ctx.stroke();}
-      pts.forEach((p,i)=>{const q=project(vp,p);if(!q)return;ctx.beginPath();ctx.arc(q[0],q[1],i===0&&t.pts.length>=3?6:4,0,7);ctx.fillStyle='#fff';ctx.fill();ctx.strokeStyle='#16191f';ctx.lineWidth=1.4;ctx.stroke();});}
-    else{const mk=(p,col)=>{const q=project(vp,p);if(!q)return null;ctx.beginPath();ctx.arc(q[0],q[1],5,0,7);ctx.fillStyle=col;ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=1.5;ctx.stroke();return q;};
-      const a=t.chain&&objById(t.chain.o.id)?mk(t.chain.o.mesh.v[t.chain.v],'#16191f'):null;
-      if(t.hover&&HOVER.vp===vp){const b=mk(t.hover.p,'#ff7a1a');if(a&&b&&t.hover.o===t.chain.o){ctx.setLineDash([5,4]);ctx.strokeStyle='#ff7a1a';ctx.lineWidth=1.6;ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.stroke();ctx.setLineDash([]);}}}
-    ctx.restore();}}
-
-/* ================= Command registry ================= */
-const CMD={};
-function C(id,label,run,opt={}){CMD[id]={id,label,run,...opt};}
-const anySub=s=>s.v+s.e+s.f>0;
-['Box','Sphere','Cylinder','Cone','Torus','Plane'].forEach(k=>C(k.toLowerCase(),'SubD '+k,()=>create(k),{alias:['subd'+k.toLowerCase()]}));
-C('extrude','Extrude',()=>{const s=selSummary();
-  if(s.f){if(compOp('Extruded faces',(m,c)=>C3(null,null,Ops.extrudeFaces(m,c.f,S.extrude,S.indiv)),c=>c.f.size)){if(S.tool==='select')S.tool='gumball';S.orient='normal';refreshToolbar();requestRender();}}
-  else compOp('Extruded edges',(m,c)=>{const r=Ops.extrudeEdges(m,c.e,S.extrude);if(!r)throw 'Extrude works on faces or open (border) edges';return C3(null,r);},c=>c.e.size);},
-  {key:'Ctrl+E',alias:['extrudesubd'],avail:s=>s.f>0||s.bE>0,why:'Select faces or open border edges'});
-C('inset','Inset',()=>compOp('Inset faces',(m,c)=>C3(null,null,Ops.inset(m,c.f,S.inset)),c=>c.f.size),{alias:['insetsubd'],avail:s=>s.f>0,why:'Select faces'});
-C('poke','SubD',()=>compOp('Poked faces',(m,c)=>C3(null,null,Ops.poke(m,c.f)),c=>c.f.size),{alias:['poke'],tip:'SubD (poke) — split each face around a centre point',avail:s=>s.f>0,why:'Select faces'});
-C('bridge','Bridge',bridge,{alias:['bridgesubd'],avail:s=>s.f===2||s.bE>=2,why:'Select two faces (on one or two objects) or two open border edges'});
-C('insertloop','Insert Loop',()=>compOp('Inserted edge loop',(m,c)=>{const out=new Set();for(const k of c.e){if(!m.topo().emap.has(k))continue;const r=Ops.insertLoop(m,k);if(r)r.forEach(x=>out.add(x));}if(!out.size)throw 'No quad ring runs through that edge';return C3(null,out);},c=>c.e.size),{key:'I',alias:['insertedge','insertedgeloop'],avail:s=>s.e>0,why:'Select an edge'});
-C('fill','Fill Hole',()=>{const s=selSummary();if(s.bE)compOp('Filled hole',(m,c)=>{const r=Ops.fillHoles(m,c.e);if(!r)throw 'Select an edge on an open border';return C3(null,null,r);},c=>c.e.size);
-  else objOp('Filled all holes',T=>T.forEach(o=>Ops.fillHoles(o.mesh,null)));},{alias:['fillsubd','fillhole'],avail:s=>s.bE>0||s.objs>0,why:'Select a border edge or an object'});
-C('merge','Merge',()=>{const s=selSummary();
-  if(s.f>=2)compOp('Merged faces',(m,c)=>{if(c.f.size<2)return;Ops.mergeFaces(m,c.f);return C3();},c=>c.f.size>=2);
-  else compOp('Merged points',(m,c)=>{if(c.v.size<2)throw 'Select two or more points';return C3(Ops.mergeGroups(m,[[...c.v]]));},c=>c.v.size);},
-  {alias:['mergeverts','mergetocenter','mergefaces','mergeallfaces'],tip:'Merge points to their centre, or merge adjacent faces into one',avail:s=>s.v>=2||s.f>=2,why:'Select two or more points, or adjacent faces'});
-C('collapse','Collapse',()=>compOp('Collapsed',(m,c)=>{const p=[...c.e].map(eparse);c.f.forEach(f=>m.f[f].forEach((v,i)=>{if(i)p.push([m.f[f][0],v]);}));Ops.mergeGroups(m,Ops.unionGroups(m.v.length,p));return C3();},c=>c.e.size||c.f.size),{avail:s=>s.e>0||s.f>0,why:'Select edges or faces'});
-C('weld','Weld',()=>{const s=selSummary();if(s.v>=2)compOp('Welded points',(m,c)=>{const r=Ops.weld(m,c.v,S.weldTol);if(!r)throw `No points closer than ${S.weldTol}`;return C3(r);},c=>c.v.size);
-  else objOp('Welded coincident points',T=>T.forEach(o=>Ops.weld(o.mesh,null,S.weldTol)));},{avail:s=>s.v>=2||s.objs>0,why:'Select points or an object'});
-C('connect','Connect',()=>compOp('Connected points',(m,c)=>{const r=Ops.connect(m,c.v);if(!r)throw 'Pick two non-adjacent points on the same face';return C3(r);},c=>c.v.size),{avail:s=>s.v>=2,why:'Select two points on one face'});
-C('crease','Crease',()=>{const s=selSummary();const snap=snapshot();let n=0;
-  for(const o of objTargets())o.mesh.topo().edges.forEach(([a,b])=>{o.mesh.creases.add(ekey(a,b));n++;markDirty(o);});
-  for(const [o,c] of compTargets()){creaseEdges(o.mesh,c).forEach(k=>{o.mesh.creases.add(k);n++;});markDirty(o);}
-  if(!n){toast('No edges to crease');return;}finishOp(snap,`Creased ${n} edge${n>1?'s':''}`);},{alias:['creasesubd'],avail:s=>s.e>0||s.f>0||s.v>=2||s.objs>0,why:'Select edges, faces, points or objects'});
-C('uncrease','Uncrease',()=>{const snap=snapshot();let n=0;
-  for(const o of objTargets()){n+=o.mesh.creases.size;o.mesh.creases.clear();markDirty(o);}
-  for(const [o,c] of compTargets()){creaseEdges(o.mesh,c).forEach(k=>{if(o.mesh.creases.delete(k))n++;});markDirty(o);}
-  finishOp(snap,`Removed ${n} crease${n===1?'':'s'}`);},{alias:['removecrease'],avail:s=>s.e>0||s.f>0||s.v>=2||s.objs>0,why:'Select edges, faces, points or objects'});
-C('flip','Flip',()=>{const snap=snapshot();objTargets().forEach(o=>{Ops.flip(o.mesh,null);markDirty(o);});compTargets().forEach(([o,c])=>{if(c.f.size){Ops.flip(o.mesh,c.f);markDirty(o);}});finishOp(snap,'Flipped normals');},
-  {alias:['dir','flipnormals'],avail:s=>s.f>0||s.objs>0,why:'Select faces or objects'});
-C('delete','Delete',()=>{const snap=snapshot();objTargets(false,true).forEach(removeObject);
-  for(const [id,c] of [...SEL.comps]){const o=objById(id);if(!o||!o.curve||!c.v.size)continue;o.mesh.v=o.mesh.v.filter((_,i)=>!c.v.has(i));SEL.comps.delete(id);if(o.mesh.v.length<2)removeObject(o);else markDirty(o);}
-  try{for(const [o,c] of compTargets()){deleteMixed(o.mesh,c);SEL.comps.delete(o.id);markDirty(o);}}catch(e){restore(snap);toast(errText(e));return;}
-  finishOp(snap,'Deleted');},{key:'Del',avail:s=>s.objs+s.v+s.e+s.f+s.crv+s.cv>0,why:'Select something to delete'});
-function extractFaces(keep){const T=compTargets().filter(([o,c])=>c.f.size);if(!T.length)return toast('Select faces first');pushUndo();const made=[];
-  for(const [o,c] of T){const sub=Ops.subMesh(o.mesh,[...c.f]);made.push(addObject(sub,o.name+(keep?' copy':' part'),o.layer));if(!keep){Ops.deleteFaces(o.mesh,c.f);markDirty(o);}}
-  for(const o of [...DOC.objects])if(!o.mesh.f.length)removeObject(o);
-  selClear();made.forEach(o=>SEL.objs.add(o.id));setMode('object');onSelChange();refreshLayers();msg(keep?'Duplicated faces as a new object':'Extracted faces to a new object');}
-C('extract','Extract Faces',()=>extractFaces(false),{alias:['extractsubdface'],avail:s=>s.f>0,why:'Select faces'});
-C('duplicate','Duplicate',()=>{const T=objTargets(false,true);if(T.length){pushUndo();const n=T.map(o=>addObject(o.mesh.clone(),o.name+' copy',o.layer,o.curve?{...o.curve}:null));selClear();n.forEach(o=>SEL.objs.add(o.id));onSelChange();refreshLayers();msg('Duplicated in place — drag the gumball to move');}else extractFaces(true);},
-  {key:'Ctrl+D',alias:['copy','copyinplace'],avail:s=>s.objs+s.crv>0||s.f>0,why:'Select objects or faces'});
-C('join','Join',()=>objOp('',T=>{const base=T[0];const r=Ops.joinWeld(T.map(o=>o.mesh),Math.max(S.weldTol,1e-6));base.mesh=r.mesh;T.slice(1).forEach(removeObject);
-  msg(r.welded?`Joined ${T.length} SubDs — ${r.welded} matching edge point${r.welded>1?'s':''} welded`:`Joined ${T.length} SubDs (no touching edges to weld)`);},2),{key:'Ctrl+J',tip:'Join SubDs, welding edges that touch',avail:s=>s.objs>=2,why:'Select two or more SubDs'});
-C('explode','Explode',()=>objOp('',T=>{let n=0;for(const o of T){const pcs=Ops.explodePieces(o.mesh);if(pcs.length<2)continue;pcs.slice(1).forEach((fs,i)=>{addObject(Ops.subMesh(o.mesh,fs),`${o.name} ${i+2}`,o.layer);n++;});o.mesh=Ops.subMesh(o.mesh,pcs[0]);}
-  if(!n)throw 'Nothing to explode';msg(`Exploded into ${n+T.length} SubDs`);}),{tip:'Explode — split at creases (or into single faces when there are no creases)',avail:s=>s.objs>0,why:'Select a SubD'});
-C('stitch','Stitch',stitch,{tip:'Stitch — weld two open edge chains (or two points) together, across objects too',avail:s=>s.v===2||s.bE>=2,why:'Select two points, or the open edges of two borders'});
-C('cut','Cut',()=>startITool('cut'),{alias:['insertpoint','multicut','knife'],tip:'Cut — click edges to insert points; consecutive points split the face',avail:()=>DOC.objects.some(o=>isPickable(o)&&!o.curve),why:'Create a SubD first'});
-C('offset','Offset',()=>objOp('',T=>{T.forEach(o=>{const r=Ops.offsetMesh(o.mesh,S.offset,S.offSolid);if(S.offSolid)o.mesh=r;else addObject(r,o.name+' offset',o.layer);});msg(S.offSolid?`Thickened by ${S.offset}`:`Offset copy at ${S.offset}`);},1,true),
-  {alias:['offsetsubd','thicken'],tip:'Offset — copy or thicken by the distance in Properties',avail:s=>s.objs>0||s.compObjs>0,why:'Select a SubD'});
-C('mirror','Mirror',openMirrorDialog,{tip:'Mirror objects across a plane',avail:s=>s.objs+s.crv+s.compObjs>0,why:'Select objects or curves'});
-const selCurves=()=>[...SEL.objs].map(objById).filter(o=>o&&o.curve&&isPickable(o));
-const crvIn=o=>({pts:o.mesh.v,closed:o.curve.closed});
-function fromCurves(label,make){const snap=snapshot();try{const ms=make();const made=ms.map(([m,n])=>addObject(m,n));selClear();made.forEach(o=>SEL.objs.add(o.id));if(S.mode!=='object')setMode('object');finishOp(snap,label);}catch(e){restore(snap);toast(errText(e));}}
-C('curve','Curve',()=>startITool('curve'),{alias:['interpcrv','interpolate','curveinterpolate'],tip:'Curve: interpolate points — click points, Enter to finish'});
-C('sweep','Sweep',()=>fromCurves('SubD sweep created',()=>{const c=selCurves();if(c.length<2)throw 'Select the rail curve, then the profile curve';return [[CurveOps.sweep(crvIn(c[0]),crvIn(c[1])),'Sweep']];}),{alias:['subdsweep','sweep1'],tip:'SubD Sweep — select the rail first, then the profile',avail:s=>s.crv>=2,why:'Select a rail curve, then a profile curve'});
-C('loft','Loft',()=>fromCurves('SubD loft created',()=>{const c=selCurves();if(c.length<2)throw 'Select two or more curves in order';if(new Set(c.map(x=>x.curve.closed)).size>1)throw 'Loft curves must all be open or all closed';return [[CurveOps.loft(c.map(crvIn)),'Loft']];}),{alias:['subdloft'],tip:'SubD Loft — through curves in the order you selected them',avail:s=>s.crv>=2,why:'Select two or more curves'});
-C('revolve','Revolve',openRevolveDialog,{alias:['subdrevolve'],tip:'SubD Revolve — revolve curves around an axis',avail:s=>s.crv>=1,why:'Select a profile curve'});
-C('separate','Separate',()=>objOp('Separated parts',T=>{let n=0;for(const o of T){const comps=Ops.components(o.mesh);if(comps.length<2)continue;
-  comps.slice(1).forEach((fs,i)=>{addObject(Ops.subMesh(o.mesh,fs),`${o.name} ${i+2}`,o.layer);n++;});o.mesh=Ops.subMesh(o.mesh,comps[0]);}if(!n)throw 'Object is a single connected piece';}),{alias:['explode'],avail:s=>s.objs>0,why:'Select an object'});
-C('symmetrize','Symmetrize',()=>objOp(`Symmetrized across ${AX[S.symAxis]} = 0`,T=>T.forEach(o=>{Ops.symmetrize(o.mesh,S.symAxis,Math.max(1e-4,S.weldTol));SEL.comps.delete(o.id);}),1,true),{alias:['reflect','mirror','reflectsubd'],avail:s=>s.objs>0||s.compObjs>0,why:'Select an object'});
-C('subdivide','Subdivide',()=>objOp('Subdivided control net',T=>T.forEach(o=>{Ops.subdivideCage(o.mesh);SEL.comps.delete(o.id);}),1,true),{alias:['subdividesubd'],avail:s=>s.objs>0||s.compObjs>0,why:'Select an object'});
-C('hide','Hide',()=>{const T=objTargets(false,true);pushUndo();T.forEach(o=>{o.hidden=true;});sanitizeSel();onSelChange();msg(`Hid ${T.length} object(s)`);},{key:'Ctrl+H',avail:s=>s.objs+s.crv>0,why:'Select objects'});
-C('showall','Show All',()=>{pushUndo();DOC.objects.forEach(o=>o.hidden=false);onSelChange();msg('All objects shown');},{alias:['show'],avail:()=>DOC.objects.some(o=>o.hidden),why:'Nothing is hidden'});
-C('loop','Select Loop',()=>selOp((m,c)=>{const r=new Set(c.e);c.e.forEach(k=>Ops.loopKeys(m,k).forEach(x=>r.add(x)));return C3(c.v,r,c.f);}),{key:'L',alias:['selloop'],avail:s=>s.e>0,why:'Select an edge'});
-C('ring','Select Ring',()=>selOp((m,c)=>{const r=new Set(c.e);c.e.forEach(k=>Ops.ringKeys(m,k).forEach(x=>r.add(x)));return C3(c.v,r,c.f);}),{alias:['selring'],avail:s=>s.e>0,why:'Select an edge'});
-C('grow','Grow Selection',()=>growShrink(true),{key:'>',alias:['selgrow'],avail:anySub,why:'Select sub-objects'});
-C('shrink','Shrink Selection',()=>growShrink(false),{key:'<',alias:['selshrink'],avail:anySub,why:'Select sub-objects'});
-C('invert','Invert Selection',invertSel,{key:'Ctrl+I',alias:['selinvert']});
-C('selall','Select All',selectAll,{key:'Ctrl+A',alias:['selectall']});
-C('selnone','Select None',()=>{selClear();onSelChange();},{key:'Esc',alias:['selectnone']});
-C('zs','Zoom Selected',()=>zoomBox(activeVp(),selBBox(true)),{key:'F',alias:['zoomselected','frame']});
-C('ze','Zoom Extents',()=>zoomBox(activeVp(),selBBox(false)),{alias:['zoomextents']});
-C('zea','Zoom Extents All',()=>VPS.forEach(v=>{if(v.rect)zoomBox(v,selBBox(false));}),{key:'A'});
-C('smooth','Smooth / Box Display',()=>{S.smooth=!S.smooth;DOC.objects.forEach(markDirty);refreshToolbar();msg(S.smooth?'Smooth SubD display':'Box (control net) display');},{key:'Tab',alias:['togglesubddisplay']});
-C('clean','Clean Display',()=>{const vp=activeVp();vp.display=vp.display==='clean'?'shaded':'clean';layoutLabels();refreshToolbar();requestRender();msg(vp.display==='clean'?'Clean display (arctic lighting)':'Shaded display');},{key:'K',alias:['arctic']});
-C('quad','4 Viewports',()=>{S.layout=S.layout==='quad'?'single':'quad';layout();refreshToolbar();},{alias:['4view','4views']});
-C('undo','Undo',undo,{key:'Ctrl+Z'});C('redo','Redo',redo,{key:'Ctrl+Y'});
-C('new','New',()=>{pushUndo();for(const o of [...DOC.objects])removeObject(o);newDoc();refreshAll();toast('New model');});
-C('save','Save Project',saveProject,{key:'Ctrl+S'});
-C('open','Open Project',()=>pickFile('.json,application/json',f=>f.text().then(openProject)),{key:'Ctrl+O'});
-C('import','Import',()=>pickFile('.obj,.fbx,.stl',importFile),{key:'Ctrl+I',alias:['importobj','importfbx','importstl']});
-C('download','Download',openExportDialog,{alias:['export','exportobj','exportfbx','exportstl']});
-C('newlayer','New Layer',addLayer,{alias:['layer']});
-C('help','Help',()=>toggleHelp(),{key:'?'});
-C('move','Move',()=>setTool('move'),{key:'W'});C('rotate','Rotate',()=>setTool('rotate'),{key:'E'});C('scale','Scale',()=>setTool('scale'),{key:'R'});
-C('gumball','Gumball',()=>setTool('gumball'),{key:'G'});C('select','Select',()=>setTool('select'),{key:'Q'});
-CMD.import.key='';
-function runCmd(id){const c=CMD[id];if(!c)return false;if(ITOOL&&!['undo','redo','help','zs','ze','zea','smooth','clean','quad'].includes(id))finishITool();if(c.avail&&!c.avail(selSummary())){toast(`${c.label}: ${c.why||'not available for this selection'}`);return true;}
-  if(!['undo','redo','help'].includes(id))S.lastCmd=id;c.run();return true;}
-function findCmd(name){name=name.trim().toLowerCase().replace(/^[_\-!]+/,'');if(!name)return null;const norm=s=>s.toLowerCase().replace(/[^a-z0-9]/g,'');
-  for(const id in CMD){const c=CMD[id];if(id===name||norm(c.label)===norm(name)||(c.alias||[]).includes(name))return id;}
-  const m=Object.keys(CMD).filter(id=>id.startsWith(name)||norm(CMD[id].label).startsWith(norm(name)));return m.length===1?m[0]:null;}
-function setTool(t){S.tool=t;refreshToolbar();requestRender();msg({select:'Select',gumball:'Gumball',move:'Move',rotate:'Rotate',scale:'Scale'}[t]+' tool');}
+import { msg, toast } from './ui/messages.js';
+import { activeVp, objTargets, selBBox, setPrimCount } from './commands/wrappers.js';
+import { ITOOL, finishITool, iToolClick, iToolMove } from './tools/interactive.js';
+import { CMD, findCmd, runCmd, setTool } from './commands/registry.js';
 
 /* ================= Input ================= */
 export let PTR=null;
@@ -488,19 +248,19 @@ export function openVpMenu(i,el){const vp=VPS[i];S.active=i;refreshToolbar();
     {head:'Display'},...DISPLAYS.map(([d,l])=>({label:l,check:vp.display===d,run:disp(d)})),'hr',
     {label:S.layout==='quad'?'Maximize viewport':'Show 4 viewports',run:()=>toggleMax(i)},{label:'Zoom extents',run:()=>zoomBox(vp,selBBox(false))},
     {label:'Previous view',key:'Home',run:()=>{if(vp.hist.length){vp.fut.push(viewState(vp));setView(vp,vp.hist.pop());}}}],el);}
-function openDialog(html,mount){closeMenu();hideTip();$('#scrim').hidden=false;const d=$('#dialog');d.innerHTML=html;d.hidden=false;mount(d);const f=d.querySelector('.btn.primary');if(f)f.focus();}
-function closeDialog(){$('#scrim').hidden=true;$('#dialog').hidden=true;}
+export function openDialog(html,mount){closeMenu();hideTip();$('#scrim').hidden=false;const d=$('#dialog');d.innerHTML=html;d.hidden=false;mount(d);const f=d.querySelector('.btn.primary');if(f)f.focus();}
+export function closeDialog(){$('#scrim').hidden=true;$('#dialog').hidden=true;}
 $('#scrim').addEventListener('pointerdown',closeDialog);
-function toggleHelp(force){const h=$('#help');const show=force===undefined?h.hidden:force;h.hidden=!show;
+export function toggleHelp(force){const h=$('#help');const show=force===undefined?h.hidden:force;h.hidden=!show;
   if(show&&!h.innerHTML)h.innerHTML=`<h3>SubDi — controls</h3><div class="info">Rhino viewport navigation and sub-object picking, Maya-style component editing. Type any command in the command line (Space to focus).</div>
   <div class="cols"><div><h4>Viewport (Rhino)</h4><dl><dt>Right-drag</dt><dd>Rotate (perspective) · pan (parallel)</dd><dt>Shift + Right-drag</dt><dd>Pan</dd><dt>Ctrl + Right-drag</dt><dd>Zoom</dd><dt>Ctrl+Shift + Right-drag</dt><dd>Rotate any view</dd><dt>Wheel</dt><dd>Zoom at cursor</dd><dt>Middle-drag</dt><dd>Pan</dd><dt>Right-click</dt><dd>Repeat last command</dd><dt>Arrows · PgUp/PgDn</dt><dd>Rotate/pan · zoom</dd><dt>Home / End</dt><dd>Undo / redo view</dd><dt>F · A</dt><dd>Zoom selected · extents all</dd><dt>K</dt><dd>Clean (arctic) display</dd></dl><h4>Curves</h4><dl><dt>Curve</dt><dd>Click points on the view's construction plane; Enter / right-click to finish, click the first point to close</dd><dt>Sweep · Loft · Revolve</dt><dd>Select curves (rail first for Sweep) and run</dd></dl></div>
   <div><h4>Selection</h4><dl><dt>Ctrl+Shift + click</dt><dd>Pick any point, edge or face in any mode (click again to deselect)</dd><dt>Ctrl+Shift + drag</dt><dd>Window-add sub-objects</dd><dt>Click</dt><dd>Select by pick filter</dd><dt>Shift / Ctrl + click</dt><dd>Add / remove</dd><dt>Drag left→right</dt><dd>Window</dd><dt>Drag right→left</dt><dd>Crossing</dd><dt>Dbl-click edge</dt><dd>Edge loop</dd><dt>1 2 3 4</dt><dd>Pick objects · points · edges · faces</dd><dt>&gt; &lt;</dt><dd>Grow · shrink</dd></dl></div>
   <div><h4>Transform & edit</h4><dl><dt>G · W · E · R · Q</dt><dd>Gumball · move · rotate · scale · select</dd><dt>Drag selection</dt><dd>Free move on the construction plane</dd><dt>X / hold Alt</dt><dd>Snap</dd><dt>B</dt><dd>Soft selection</dd><dt>Tab</dt><dd>Smooth ↔ box display</dd><dt>Ctrl+E</dt><dd>Extrude</dd><dt>I · L</dt><dd>Insert loop · select loop</dd><dt>Del</dt><dd>Delete / dissolve</dd><dt>Cut</dt><dd>Click edges to insert points; two points on a face split it</dd><dt>Ctrl+D · Ctrl+J</dt><dd>Duplicate · join</dd><dt>Enter</dt><dd>Repeat last command</dd></dl></div></div>`;}
 
 /* ================= Layers panel ================= */
-function addLayer(){pushUndo();const id=Math.max(...DOC.layers.map(l=>l.id))+1;const cols=['#8e4ec6','#f5a524','#12a594','#e5484d','#2f7cf6','#1f9d63'];
+export function addLayer(){pushUndo();const id=Math.max(...DOC.layers.map(l=>l.id))+1;const cols=['#8e4ec6','#f5a524','#12a594','#e5484d','#2f7cf6','#1f9d63'];
   DOC.layers.push({id,name:'Layer '+String(DOC.layers.length).padStart(2,'0'),color:cols[id%cols.length],visible:true,locked:false});DOC.current=id;refreshLayers();refreshProps();msg('New layer created');}
-function refreshLayers(){
+export function refreshLayers(){
   const box=$('#layerlist');box.innerHTML='';
   for(const l of DOC.layers){const n=DOC.objects.filter(o=>o.layer===l.id).length;const row=document.createElement('div');row.className='lrow'+(l.id===DOC.current?' cur':'');
     row.innerHTML=`<span class="dot"></span><input type="color" value="${l.color}" data-tip="Layer colour" id="lc-${l.id}"><span class="nm" data-tip="Click to make current · double-click to rename">${escapeHtml(l.name)}<small>${n||''}</small></span>
@@ -564,17 +324,17 @@ export function refreshProps(){
 }
 
 /* ================= Files ================= */
-function pickFile(accept,cb){const inp=$('#fileIn');inp.value='';inp.accept=accept;inp.onchange=()=>{const f=inp.files[0];if(f)cb(f);};inp.click();}
+export function pickFile(accept,cb){const inp=$('#fileIn');inp.value='';inp.accept=accept;inp.onchange=()=>{const f=inp.files[0];if(f)cb(f);};inp.click();}
 async function saveFile(filename,data){
   try{if(window.claude&&window.claude.use){const dl=await window.claude.use('downloads');if(dl){await dl.save({filename,data});toast('Saved '+filename);return;}}}
   catch(e){if(e&&e.code==='declined'){toast('Download cancelled');return;}if(e&&e.code&&!['unavailable','not_granted','capability_disabled','capability_removed'].includes(e.code)){toast('Could not save: '+(e.message||e.code));return;}}
   const url=URL.createObjectURL(data instanceof Blob?data:new Blob([data]));const a=document.createElement('a');a.href=url;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),3000);toast('Saved '+filename);}
-function saveProject(){const d=JSON.parse(snapshot());d.app='subdi';d.version=2;saveFile('model.subd.json',JSON.stringify(d));}
-function openProject(txt){try{const d=JSON.parse(txt);if(!d.objects||!d.layers)throw 0;pushUndo();restore(JSON.stringify(d),false);S.mode='object';refreshAll();VPS.forEach(v=>{if(v.rect)zoomBox(v,selBBox(false));});toast('Project opened');}catch(e){toast('That file is not a SubDi project');}}
+export function saveProject(){const d=JSON.parse(snapshot());d.app='subdi';d.version=2;saveFile('model.subd.json',JSON.stringify(d));}
+export function openProject(txt){try{const d=JSON.parse(txt);if(!d.objects||!d.layers)throw 0;pushUndo();restore(JSON.stringify(d),false);S.mode='object';refreshAll();VPS.forEach(v=>{if(v.rect)zoomBox(v,selBBox(false));});toast('Project opened');}catch(e){toast('That file is not a SubDi project');}}
 let FBXLoader=null;
 async function ensureFBX(){if(FBXLoader)return;try{({FBXLoader}=await import('three/examples/jsm/loaders/FBXLoader.js'));}catch(e){throw new Error('Could not load the FBX reader');}}
 const DENSE=10000;
-async function importFile(file){
+export async function importFile(file){
   const name=file.name,ext=(name.split('.').pop()||'').toLowerCase(),base=name.replace(/\.[^.]+$/,'');let parts=[];
   msg('Reading '+name+'…');
   try{
@@ -604,7 +364,7 @@ async function importFile(file){
 }
 function exportList(scope,level){const T=scope==='sel'?objTargets(true):DOC.objects.filter(o=>isVisible(o)&&isSub(o));
   return T.map(o=>{let P,F;if(level>0){const r=subdivideLevels(o.mesh,level);P=r.P;F=r.F;}else{P=meshFlat(o.mesh).P;F=o.mesh.f;}return {name:o.name.replace(/[^\w\-]+/g,'_'),P,F};});}
-function openExportDialog(){
+export function openExportDialog(){
   if(!DOC.objects.some(o=>isVisible(o)&&isSub(o)))return toast('No SubD to download');
   const hasSel=objTargets(true).length>0;
   openDialog(`<h3>Download</h3><p>Exports the SubD as a polygon mesh. Higher smooth levels follow the limit surface more closely.</p>

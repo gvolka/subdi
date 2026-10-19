@@ -23,6 +23,10 @@ import './tools/gizmo.js';
 import './tools/transform.js';
 import './tools/overlay.js';
 import './ui/messages.js';
+import './commands/wrappers.js';
+import './commands/dialogs.js';
+import './tools/interactive.js';
+import './commands/registry.js';
 import './app.js';
 
 import { init } from './app.js';
