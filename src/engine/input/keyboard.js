@@ -10,7 +10,9 @@ import { activeVp } from '../commands/wrappers.js';
 import { ITOOL, finishITool } from '../tools/interactive.js';
 import { CMD, runCmd, setTool } from '../commands/registry.js';
 import { resetPointer } from './pointer.js';
-import { closeDialog, closeMenu, refreshToolbar, setCmdCollapsed, toggleHelp } from '../app.js';
+import { refreshToolbar } from '../ui/toolbar.js';
+import { closeDialog, closeMenu, toggleHelp } from '../ui/menus.js';
+import { setCmdCollapsed } from '../ui/commandline.js';
 
 window.addEventListener('keydown',e=>{
   const tag=(e.target.tagName||'').toLowerCase();const typing=tag==='input'||tag==='textarea'||tag==='select';

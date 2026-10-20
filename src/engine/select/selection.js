@@ -3,7 +3,9 @@ import { DOC, HOVER, S, SEL, isPickable, objById } from '../state/doc.js';
 import { rebuildFhi } from '../view/visuals.js';
 import { requestRender } from '../view/render.js';
 import { msg } from '../ui/messages.js';
-import { refreshProps, refreshRibbonState, refreshToolbar } from '../app.js';
+import { refreshToolbar } from '../ui/toolbar.js';
+import { refreshRibbonState } from '../ui/ribbon.js';
+import { refreshProps } from '../ui/properties.js';
 
 /* ================= Selection helpers ================= */
 export function cs(o){let c=SEL.comps.get(o.id);if(!c){c={v:new Set(),e:new Set(),f:new Set()};SEL.comps.set(o.id,c);}return c;}

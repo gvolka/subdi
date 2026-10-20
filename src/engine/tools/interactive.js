@@ -9,7 +9,8 @@ import { onSelChange, sanitizeSel, selClear, setMode } from '../select/selection
 import { pickVertex, segDist } from '../select/picking.js';
 import { msg, toast } from '../ui/messages.js';
 import { primCount } from '../commands/wrappers.js';
-import { refreshLayers, refreshToolbar } from '../app.js';
+import { refreshToolbar } from '../ui/toolbar.js';
+import { refreshLayers } from '../ui/layers.js';
 
 /* ================= Interactive tools: Curve (interpolate points) & Cut ================= */
 export let ITOOL=null;

@@ -29,7 +29,15 @@ import './tools/interactive.js';
 import './commands/registry.js';
 import './input/pointer.js';
 import './input/keyboard.js';
+import './ui/tooltips.js';
+import './ui/icons.js';
+import './ui/toolbar.js';
+import './ui/ribbon.js';
+import './ui/menus.js';
+import './ui/layers.js';
+import './ui/properties.js';
 import './app.js';
+import './ui/commandline.js';
 
 import { init } from './app.js';
 

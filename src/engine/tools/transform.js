@@ -5,7 +5,7 @@ import { axisParam, planeHit, project, vpRay } from '../view/viewports.js';
 import { requestRender } from '../view/render.js';
 import { affected, gizmoFrame } from './gizmo.js';
 import { msg } from '../ui/messages.js';
-import { refreshProps } from '../app.js';
+import { refreshProps } from '../ui/properties.js';
 
 /* ---------- transform drag ---------- */
 export let DRAG=null;

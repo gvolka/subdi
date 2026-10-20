@@ -7,7 +7,7 @@ import { gizmoFrame } from '../tools/gizmo.js';
 import { toast } from '../ui/messages.js';
 import { finishOp, objTargets } from './wrappers.js';
 import { crvIn, fromCurves, selCurves } from './registry.js';
-import { closeDialog, openDialog } from '../app.js';
+import { closeDialog, openDialog } from '../ui/menus.js';
 
 const radio=(name,opts,def)=>`<div class="opts">${opts.map(([v,l])=>`<label><input type="radio" name="${name}" value="${v}" ${v==def?'checked':''}>${l}</label>`).join('')}</div>`;
 const rval=(d,n)=>d.querySelector(`input[name=${n}]:checked`).value;

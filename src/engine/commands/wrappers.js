@@ -6,7 +6,7 @@ import { VPS } from '../view/viewports.js';
 import { cEmpty, cs, onSelChange, sanitizeSel, selClear, selSummary, setMode } from '../select/selection.js';
 import { affected } from '../tools/gizmo.js';
 import { C3, msg, toast } from '../ui/messages.js';
-import { refreshLayers } from '../app.js';
+import { refreshLayers } from '../ui/layers.js';
 
 /* ================= Operation wrappers ================= */
 export function compTargets(){const r=[];for(const [id,c] of SEL.comps){const o=objById(id);if(o&&isPickable(o)&&!o.curve&&!cEmpty(c))r.push([o,c]);}return r;}

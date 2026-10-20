@@ -13,7 +13,9 @@ import { DRAG, beginXform, endXform, updateXform } from '../tools/transform.js';
 import { msg } from '../ui/messages.js';
 import { ITOOL, finishITool, iToolClick, iToolMove } from '../tools/interactive.js';
 import { CMD, runCmd } from '../commands/registry.js';
-import { closeMenu, hideTip, refreshToolbar } from '../app.js';
+import { hideTip } from '../ui/tooltips.js';
+import { refreshToolbar } from '../ui/toolbar.js';
+import { closeMenu } from '../ui/menus.js';
 
 /* ================= Input ================= */
 export let PTR=null;

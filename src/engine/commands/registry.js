@@ -10,7 +10,10 @@ import { C3, msg, toast } from '../ui/messages.js';
 import { activeVp, bridge, compOp, compTargets, creaseEdges, create, deleteMixed, errText, finishOp, growShrink, invertSel, objOp, objTargets, selBBox, selOp, selectAll, stitch } from './wrappers.js';
 import { openMirrorDialog, openRevolveDialog } from './dialogs.js';
 import { ITOOL, finishITool, startITool } from '../tools/interactive.js';
-import { addLayer, importFile, openExportDialog, openProject, pickFile, refreshAll, refreshLayers, refreshToolbar, saveProject, toggleHelp } from '../app.js';
+import { refreshToolbar } from '../ui/toolbar.js';
+import { toggleHelp } from '../ui/menus.js';
+import { addLayer, refreshLayers } from '../ui/layers.js';
+import { importFile, openExportDialog, openProject, pickFile, refreshAll, saveProject } from '../app.js';
 
 /* ================= Command registry ================= */
 export const CMD={};

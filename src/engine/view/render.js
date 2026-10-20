@@ -5,7 +5,8 @@ import { GRIDS, fillL, ground, hemi, host, keyL, ov, renderer, rimL, scene } fro
 import { applyDisplay, rebuildDirty } from './visuals.js';
 import { DISPLAYS, VPS, updateCam } from './viewports.js';
 import { drawOverlay } from '../tools/overlay.js';
-import { openVpMenu, refreshToolbar } from '../app.js';
+import { refreshToolbar } from '../ui/toolbar.js';
+import { openVpMenu } from '../ui/menus.js';
 
 /* ---------- layout ---------- */
 export let W=0,H=0;const LABELS=[];
