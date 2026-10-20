@@ -2,126 +2,23 @@ import * as THREE from 'three';
 import { D2R, clamp, vadd } from './math/vec.js';
 import { meshFlat, subdivideLevels } from './mesh/subdivide.js';
 import { primBox, primCylinder, primTorus } from './mesh/primitives.js';
-import { Ops } from './mesh/ops.js';
 import { meshToOBJ, parseOBJ } from './io/obj.js';
 import { makeZip } from './io/zip.js';
 import { meshFromTris, parseSTL, quadify } from './io/meshImport.js';
 import { cornerNormals, writeFBX } from './io/fbx.js';
 import { writeSTL } from './io/stl.js';
-import { AX, DOC, HOVER, S, SEL, UNDO, addObject, isPickable, isSub, isVisible, layerOf, markDirty, newDoc, pushUndo, restore, scheduleSave, snapshot } from './state/doc.js';
+import { AX, DOC, S, SEL, UNDO, addObject, isPickable, isSub, isVisible, layerOf, markDirty, newDoc, pushUndo, restore, scheduleSave, snapshot } from './state/doc.js';
 import { $ } from './dom.js';
-import { buildGrids, ov } from './view/scene.js';
-import { DISPLAYS, PRESETS, VPS, cplaneN, planeHit, pushView, setView, updateCam, viewState } from './view/viewports.js';
-import { navPan, navRotate, navZoom, zoomAt, zoomBox } from './view/navigation.js';
+import { buildGrids } from './view/scene.js';
+import { DISPLAYS, PRESETS, VPS, pushView, setView, updateCam, viewState } from './view/viewports.js';
+import { zoomBox } from './view/navigation.js';
 import { layout, layoutLabels, requestRender, toggleMax } from './view/render.js';
-import { cs, isSelected, onSelChange, sanitizeSel, selApply, selClear, selCount, selSummary, setMode } from './select/selection.js';
-import { boxSelect, pickAnyComponent, pickCurrent, pickEdge, pickFace, pickVertex } from './select/picking.js';
-import { gizmoFrame, gizmoHandles, hitHandle } from './tools/gizmo.js';
-import { DRAG, applyXform, beginXform, cancelXform, collectItems, endXform, setDrag, updateXform } from './tools/transform.js';
+import { onSelChange, sanitizeSel, selClear, selSummary, setMode } from './select/selection.js';
+import { gizmoFrame } from './tools/gizmo.js';
+import { applyXform, collectItems, setDrag } from './tools/transform.js';
 import { msg, toast } from './ui/messages.js';
 import { activeVp, objTargets, selBBox, setPrimCount } from './commands/wrappers.js';
-import { ITOOL, finishITool, iToolClick, iToolMove } from './tools/interactive.js';
 import { CMD, findCmd, runCmd, setTool } from './commands/registry.js';
-
-/* ================= Input ================= */
-export let PTR=null;
-function resetPointer(){PTR=null;}
-function localXY(e){const r=ov.getBoundingClientRect();return {x:e.clientX-r.left,y:e.clientY-r.top};}
-function vpAt(x,y){return VPS.find(v=>v.rect&&x>=v.rect.x&&x<v.rect.x+v.rect.w&&y>=v.rect.y&&y<v.rect.y+v.rect.h);}
-ov.addEventListener('contextmenu',e=>e.preventDefault());
-ov.addEventListener('pointerdown',e=>{
-  closeMenu();hideTip();if(document.activeElement&&document.activeElement!==document.body)document.activeElement.blur();
-  const {x,y}=localXY(e),vp=vpAt(x,y);if(!vp)return;const vi=VPS.indexOf(vp);
-  if(S.active!==vi){S.active=vi;layoutLabels();refreshToolbar();requestRender();}
-  ov.setPointerCapture(e.pointerId);updateCam(vp);const ctrl=e.ctrlKey||e.metaKey;
-  if(e.button===2||e.button===1){const nav=e.button===1?'pan':ctrl&&e.shiftKey?'rot':e.shiftKey?'pan':ctrl?'zoom':vp.proj==='persp'?'rot':'pan';
-    PTR={kind:'nav',nav,vp,x,y,sx:x,sy:y,btn:e.button,moved:false,before:viewState(vp)};return;}
-  if(e.button!==0)return;
-  if(ITOOL){iToolClick(vp,x,y);PTR={kind:'none'};return;}
-  if(!DRAG){const G=gizmoFrame();if(G){const h=hitHandle(gizmoHandles(vp,G),x,y);if(h&&beginXform(vp,h,x,y)){PTR={kind:'xform'};requestRender();return;}}}
-  if(ctrl&&e.shiftKey){ // Rhino sub-object pick, any type, any mode
-    const c=pickAnyComponent(vp,x,y);const was=isSelected(c);if(c&&!was)selApply([c],'add');
-    PTR={kind:'left',vp,x,y,sx:x,sy:y,hit:c,mod:'any',was,moved:false};return;}
-  const mod=e.shiftKey?'add':ctrl?'remove':'replace';
-  PTR={kind:'left',vp,x,y,sx:x,sy:y,hit:pickCurrent(vp,x,y),mod,moved:false};
-});
-ov.addEventListener('pointermove',e=>{
-  const {x,y}=localXY(e);
-  if(!PTR||PTR.kind==='none'){const vp=vpAt(x,y);if(ITOOL){if(vp){updateCam(vp);iToolMove(vp,x,y);}return;}if(!PTR)scheduleHover(x,y,(e.ctrlKey||e.metaKey)&&e.shiftKey);return;}
-  const dx=x-PTR.x,dy=y-PTR.y;
-  if(PTR.kind==='nav'){if(Math.hypot(x-PTR.sx,y-PTR.sy)>3)PTR.moved=true;const vp=PTR.vp;
-    if(PTR.nav==='rot')navRotate(vp,dx,dy);else if(PTR.nav==='pan')navPan(vp,dx,dy);else navZoom(vp,Math.exp(dy*0.006));
-    PTR.x=x;PTR.y=y;requestRender();return;}
-  if(PTR.kind==='xform'){updateXform(x,y,e);return;}
-  if(PTR.kind==='left'){PTR.x=x;PTR.y=y;
-    if(!PTR.moved&&Math.hypot(x-PTR.sx,y-PTR.sy)>4){PTR.moved=true;
-      if(PTR.hit&&(PTR.mod==='replace'||PTR.mod==='any')){if(PTR.mod==='replace'&&!isSelected(PTR.hit))selApply([PTR.hit],'replace');
-        if(beginXform(PTR.vp,{id:'drag',type:'mv-free',kind:'dot'},PTR.sx,PTR.sy)){PTR={kind:'xform'};updateXform(x,y,e);return;}}
-      PTR.kind='box';if(PTR.mod==='any'){PTR.mod='add';PTR.anyType=true;}}
-    requestRender();return;}
-  if(PTR.kind==='box'){PTR.x=x;PTR.y=y;requestRender();}
-});
-function endPtr(e){
-  if(!PTR)return;const P=PTR;PTR=null;
-  if(P.kind==='nav'){if(!P.moved&&P.btn===2&&ITOOL){finishITool();}else if(!P.moved&&P.btn===2){if(S.lastCmd&&CMD[S.lastCmd]){msg('Repeat: '+CMD[S.lastCmd].label);runCmd(S.lastCmd);}}else if(P.moved){P.vp.hist.push(P.before);P.vp.fut.length=0;}}
-  else if(P.kind==='xform')endXform();
-  else if(P.kind==='left'){if(P.mod==='any'){if(P.hit&&P.was)selApply([P.hit],'remove');}else if(P.hit)selApply([P.hit],P.mod);else if(P.mod==='replace'&&selCount()){selClear();onSelChange();}}
-  else if(P.kind==='box')boxSelect(P.vp,P.sx,P.sy,P.x,P.y,P.mod,P.anyType?(S.mode==='object'?'vertex':S.mode):S.mode);
-  requestRender();}
-ov.addEventListener('pointerup',endPtr);ov.addEventListener('pointercancel',endPtr);
-ov.addEventListener('dblclick',e=>{const {x,y}=localXY(e),vp=vpAt(x,y);if(!vp)return;const any=(e.ctrlKey||e.metaKey)&&e.shiftKey;
-  if(S.mode==='edge'||any){const h=pickEdge(vp,x,y);if(h){const r=Ops.loopKeys(h.o.mesh,h.id);if(!e.shiftKey)selClear();const c=cs(h.o);r.forEach(k=>c.e.add(k));onSelChange();msg(`Edge loop: ${r.size} edges`);return;}}
-  if(S.mode==='face'){const h=pickFace(vp,x,y);if(h){const comps=Ops.components(h.o.mesh).find(c=>c.includes(h.id));selClear();cs(h.o).f=new Set(comps);onSelChange();}}});
-ov.addEventListener('wheel',e=>{e.preventDefault();const {x,y}=localXY(e),vp=vpAt(x,y);if(!vp)return;
-  const d=e.deltaMode===1?e.deltaY*16:e.deltaY;zoomAt(vp,x,y,Math.exp(clamp(d,-200,200)*0.0015));requestRender();},{passive:false});
-let hoverReq=null;
-function scheduleHover(x,y,any){const first=!hoverReq;hoverReq={x,y,any};if(first)requestAnimationFrame(()=>{const {x,y,any}=hoverReq;hoverReq=null;doHover(x,y,any);});}
-function doHover(x,y,any){
-  const vp=vpAt(x,y);if(!vp)return;updateCam(vp);
-  const G=gizmoFrame();const h=G&&!any?hitHandle(gizmoHandles(vp,G),x,y):null;
-  let c=null;if(!h){if(any)c=pickAnyComponent(vp,x,y);else if(S.mode==='vertex')c=pickVertex(vp,x,y);else if(S.mode==='edge')c=pickEdge(vp,x,y);else if(S.mode==='face')c=pickFace(vp,x,y);}
-  const key=v=>v?[v.o.id,v.t,v.id].join('|'):'';
-  const changed=(HOVER.handle&&HOVER.handle.id)!==(h&&h.id)||key(HOVER.comp)!==key(c)||HOVER.vp!==vp;
-  HOVER.handle=h;HOVER.comp=c;HOVER.vp=vp;ov.style.cursor=h?'grab':'default';
-  const p=planeHit(vp,x,y,[0,0,0],cplaneN(vp));$('#coords').textContent=p?`x ${p[0].toFixed(3)}  y ${p[1].toFixed(3)}  z ${p[2].toFixed(3)}`:'';
-  if(changed)requestRender();}
-window.addEventListener('keyup',e=>{if(e.key==='Control'||e.key==='Shift'||e.key==='Meta'){if(hoverReq)hoverReq.any=false;if(HOVER.comp&&S.mode==='object'){HOVER.comp=null;requestRender();}}});
-ov.addEventListener('pointerleave',()=>{if(hoverReq)hoverReq.any=false;HOVER.comp=null;HOVER.handle=null;requestRender();});
-
-window.addEventListener('keydown',e=>{
-  const tag=(e.target.tagName||'').toLowerCase();const typing=tag==='input'||tag==='textarea'||tag==='select';
-  if(!$('#dialog').hidden){if(e.key==='Escape')closeDialog();return;}
-  if(typing){if(e.key==='Escape')e.target.blur();return;}
-  const k=e.key,ctrl=e.ctrlKey||e.metaKey;
-  if(ITOOL){if(k==='Escape'){finishITool(ITOOL.kind==='curve');return;}if(k==='Enter'){finishITool();return;}if(k==='Backspace'&&ITOOL.kind==='curve'){e.preventDefault();ITOOL.pts.pop();requestRender();return;}}
-  if(k==='Escape'){if(DRAG){cancelXform();resetPointer();}else if(!$('#menu').hidden)closeMenu();else if(!$('#help').hidden)toggleHelp(false);else{selClear();onSelChange();}return;}
-  if(ctrl){const map={z:e.shiftKey?'redo':'undo',y:'redo',a:'selall',i:'invert',d:'duplicate',e:'extrude',j:'join',s:'save',h:'hide',o:'open'};const id=map[k.toLowerCase()];if(id){e.preventDefault();runCmd(id);}return;}
-  if(e.altKey)return;
-  const vp=activeVp();
-  switch(k){
-    case 'Tab':e.preventDefault();runCmd('smooth');break;
-    case '1':case 'F8':e.preventDefault();setMode('object');break;
-    case '2':case 'F9':e.preventDefault();setMode('vertex');break;
-    case '3':case 'F10':e.preventDefault();setMode('edge');break;
-    case '4':case 'F11':e.preventDefault();setMode('face');break;
-    case 'q':case 'Q':setTool('select');break;case 'w':case 'W':setTool('move');break;case 'e':case 'E':setTool('rotate');break;case 'r':case 'R':setTool('scale');break;case 'g':case 'G':setTool('gumball');break;
-    case 'f':case 'F':runCmd('zs');break;case 'a':case 'A':runCmd('zea');break;case 'k':case 'K':runCmd('clean');break;
-    case 'i':case 'I':runCmd('insertloop');break;case 'l':case 'L':runCmd('loop');break;
-    case 'b':case 'B':S.soft=!S.soft;refreshToolbar();requestRender();msg('Soft selection '+(S.soft?'on':'off'));break;
-    case 'x':case 'X':S.snap=!S.snap;refreshToolbar();msg('Grid snap '+(S.snap?'on':'off'));break;
-    case 'c':case 'C':S.showCage=!S.showCage;refreshToolbar();requestRender();break;
-    case 'Delete':case 'Backspace':e.preventDefault();runCmd('delete');break;
-    case '>':case '.':runCmd('grow');break;case '<':case ',':runCmd('shrink');break;
-    case '?':toggleHelp();break;
-    case ' ':e.preventDefault();setCmdCollapsed(false);$('#cmd').focus();break;
-    case 'Enter':if(S.lastCmd){msg('Repeat: '+CMD[S.lastCmd].label);runCmd(S.lastCmd);}break;
-    case 'Home':if(vp.hist.length){vp.fut.push(viewState(vp));setView(vp,vp.hist.pop());}break;
-    case 'End':if(vp.fut.length){vp.hist.push(viewState(vp));setView(vp,vp.fut.pop());}break;
-    case 'PageUp':navZoom(vp,1/1.15);requestRender();break;case 'PageDown':navZoom(vp,1.15);requestRender();break;
-    case 'ArrowLeft':case 'ArrowRight':case 'ArrowUp':case 'ArrowDown':{e.preventDefault();const d={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[k];
-      if(e.shiftKey||vp.proj==='ortho')navPan(vp,-d[0]*30,-d[1]*30);else navRotate(vp,d[0]*15,d[1]*15);requestRender();break;}
-  }
-});
 
 /* ================= Tooltips (labels + shortcuts only on hover) ================= */
 const tipEl=$('#tip');let tipFor=null,tipT=0;
@@ -129,7 +26,7 @@ function showTip(el){const t=el.dataset.tip;if(!t)return;const k=el.dataset.key;
   if(k){const kb=document.createElement('kbd');kb.textContent=k;tipEl.append(kb);}tipEl.hidden=false;
   const r=el.getBoundingClientRect(),w=tipEl.offsetWidth,h=tipEl.offsetHeight;let top=r.bottom+8;if(top+h>innerHeight-8)top=r.top-h-8;
   tipEl.style.left=clamp(r.left+r.width/2-w/2,8,innerWidth-w-8)+'px';tipEl.style.top=top+'px';}
-function hideTip(){clearTimeout(tipT);tipEl.hidden=true;tipFor=null;}
+export function hideTip(){clearTimeout(tipT);tipEl.hidden=true;tipFor=null;}
 document.addEventListener('mouseover',e=>{const el=e.target.closest&&e.target.closest('[data-tip]');if(el===tipFor)return;hideTip();if(!el)return;tipFor=el;tipT=setTimeout(()=>showTip(el),350);});
 document.addEventListener('pointerdown',hideTip,true);
 
@@ -235,7 +132,7 @@ function openMenu(items,anchor){
     if(it.disabled)b.disabled=true;b.onclick=()=>{closeMenu();it.run();};m.append(b);}
   m.hidden=false;const r=anchor.getBoundingClientRect();const mw=m.offsetWidth,mh=m.offsetHeight;
   m.style.left=clamp(r.left,8,innerWidth-mw-8)+'px';m.style.top=clamp(r.bottom+8,8,innerHeight-mh-8)+'px';}
-function closeMenu(){$('#menu').hidden=true;}
+export function closeMenu(){$('#menu').hidden=true;}
 document.addEventListener('pointerdown',e=>{if(!$('#menu').hidden&&!$('#menu').contains(e.target)&&!e.target.closest('.tb,.vplabel,.pill'))closeMenu();});
 function openFileMenu(el){openMenu([{label:'New model',run:()=>runCmd('new')},{label:'Open example: organic stadium',run:openStadium},{label:'Open project…',key:'Ctrl+O',run:()=>runCmd('open')},{label:'Save project',key:'Ctrl+S',run:()=>runCmd('save')},'hr',
   {label:'Import OBJ / FBX / STL…',run:()=>runCmd('import')},{label:'Download OBJ / FBX / STL…',run:()=>runCmd('download')}],el);}
@@ -392,7 +289,7 @@ const cmdIn=$('#cmd');
 function fillCommandList(){$('#cmdlist').innerHTML=Object.values(CMD).map(c=>`<option value="${c.label.replace(/[^A-Za-z0-9 ]/g,'').replace(/\s+/g,'')}">`).join('');}
 cmdIn.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();const v=cmdIn.value.trim();cmdIn.value='';
   if(!v){if(S.lastCmd)runCmd(S.lastCmd);cmdIn.blur();return;}const id=findCmd(v);if(id){msg('Command: '+CMD[id].label);cmdIn.blur();runCmd(id);}else toast(`Unknown command: ${v}`);}});
-function setCmdCollapsed(c){const bar=$('#cmdbar');bar.classList.toggle('collapsed',c);const t=$('#cmdtoggle');t.dataset.tip=c?'Show command line':'Collapse command line';try{localStorage.setItem('subdi-cmd',c?'1':'0');}catch(e){}requestRender();}
+export function setCmdCollapsed(c){const bar=$('#cmdbar');bar.classList.toggle('collapsed',c);const t=$('#cmdtoggle');t.dataset.tip=c?'Show command line':'Collapse command line';try{localStorage.setItem('subdi-cmd',c?'1':'0');}catch(e){}requestRender();}
 $('#cmdtoggle').onclick=()=>{hideTip();setCmdCollapsed(!$('#cmdbar').classList.contains('collapsed'));};
 
 /* ================= Example: organic stadium ================= */

@@ -27,6 +27,8 @@ import './commands/wrappers.js';
 import './commands/dialogs.js';
 import './tools/interactive.js';
 import './commands/registry.js';
+import './input/pointer.js';
+import './input/keyboard.js';
 import './app.js';
 
 import { init } from './app.js';
