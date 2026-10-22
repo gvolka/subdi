@@ -36,9 +36,11 @@ import './ui/ribbon.js';
 import './ui/menus.js';
 import './ui/layers.js';
 import './ui/properties.js';
-import './app.js';
+import './io/files.js';
 import './ui/commandline.js';
+import './examples/stadium.js';
+import './init.js';
 
-import { init } from './app.js';
+import { init } from './init.js';
 
 init();

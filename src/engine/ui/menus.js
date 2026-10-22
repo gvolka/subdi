@@ -8,7 +8,7 @@ import { selBBox } from '../commands/wrappers.js';
 import { runCmd } from '../commands/registry.js';
 import { hideTip } from './tooltips.js';
 import { refreshToolbar } from './toolbar.js';
-import { openStadium } from '../app.js';
+import { openStadium } from '../examples/stadium.js';
 
 /* ================= Menus & dialogs ================= */
 function openMenu(items,anchor){

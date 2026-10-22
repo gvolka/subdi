@@ -13,7 +13,8 @@ import { ITOOL, finishITool, startITool } from '../tools/interactive.js';
 import { refreshToolbar } from '../ui/toolbar.js';
 import { toggleHelp } from '../ui/menus.js';
 import { addLayer, refreshLayers } from '../ui/layers.js';
-import { importFile, openExportDialog, openProject, pickFile, refreshAll, saveProject } from '../app.js';
+import { importFile, openExportDialog, openProject, pickFile, saveProject } from '../io/files.js';
+import { refreshAll } from '../init.js';
 
 /* ================= Command registry ================= */
 export const CMD={};

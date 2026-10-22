@@ -3,7 +3,7 @@ import { scene } from '../view/scene.js';
 import { disposeVis } from '../view/visuals.js';
 import { requestRender } from '../view/render.js';
 import { msg } from '../ui/messages.js';
-import { refreshAll } from '../app.js';
+import { refreshAll } from '../init.js';
 
 /* ================= App state ================= */
 export const S={mode:'object',tool:'gumball',smooth:true,level:2,showCage:false,snap:false,grid:0.25,angle:15,sym:false,symAxis:0,
