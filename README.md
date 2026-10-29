@@ -24,11 +24,25 @@ A small SubD modeller that runs in the browser. You push and pull a low poly con
 
 ## How to run
 
-There's nothing to install or build. Open `index.html` in a recent browser (Chrome, Edge, Firefox or Safari) and start modelling.
+SubDi is a React app built with Vite. You need Node 18 or newer.
 
-three.js r128 is loaded from cdnjs, so you need to be online when the page loads. The FBX importer is only fetched the first time you import an FBX file.
+```bash
+npm install
+npm run dev
+```
 
-The first time it opens SubDi loads an example model, an organic stadium. `Ctrl+Z` takes you back to the starter scene. You can open it again any time with `index.html#stadium`.
+That starts a dev server and opens SubDi in your browser (usually at http://localhost:5173).
+
+To make a static build:
+
+```bash
+npm run build     # writes the site to dist/
+npm run preview   # serves dist/ locally to check it
+```
+
+`dist/` can go on any static host. three.js r128 comes from npm, and the FBX reader is split into its own file that only loads the first time you import an FBX file.
+
+The first time it opens SubDi loads an example model, an organic stadium. `Ctrl+Z` takes you back to the starter scene. You can open it again any time by adding `#stadium` to the address.
 
 ## Navigating the viewports
 
