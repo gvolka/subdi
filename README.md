@@ -167,25 +167,36 @@ The file is saved as a zip, for example `subdi-model-obj.zip`. Everything is exp
 
 ## Project structure
 
-The whole app is one file, `index.html`. There's no build step and the only dependency is three.js.
+SubDi started as one `index.html` file. It's now split into a React shell and a plain JavaScript modelling engine.
 
-The file goes in this order:
+```
+index.html            Vite entry, mounts the React app
+public/               favicon
+src/
+  main.jsx            starts React
+  App.jsx             lays out the shell and loads the engine once it's on the page
+  components/         the shell: top bar, ribbon, curve and select rows,
+                      layers and properties panels, command line, help, overlays
+  styles/             theme variables, glass panels and one css file per area
+  engine/
+    index.js          imports the engine modules in order, then runs init()
+    init.js           starter scene, restoring the autosave, first layout
+    dom.js            the $ helper
+    math/             vector helpers
+    mesh/             Mesh (the control cage), Catmull-Clark, primitives,
+                      topology ops (extrude, bridge, weld...) and curves
+    io/               OBJ, STL, FBX and zip writers, importers, save and download
+    state/            document, selection state, undo and autosave
+    view/             three.js scene, object visuals, viewports, navigation, rendering
+    select/           selection helpers and picking
+    tools/            gumball, transform drag, overlay drawing, curve and cut tools
+    commands/         command registry (every tool is one C(...) line), op wrappers, dialogs
+    input/            mouse and keyboard
+    ui/               toolbar, ribbon, menus, layers, properties, tooltips, command line
+    examples/         the stadium example
+```
 
-1. **CSS** - theme variables, the white glass panels, toolbar, ribbon, side panels, command line and dialogs
-2. **HTML** - the empty shells for the toolbar, ribbon, layers, properties and command line. The buttons are filled in by JavaScript.
-3. **JavaScript**
-   - vector helpers and the `Mesh` class (the control cage, with its topology)
-   - Catmull-Clark subdivision and the primitives
-   - topology operations (`Ops`) like extrude, bridge and weld
-   - OBJ, STL, FBX and zip writers and the import helpers
-   - curves and the curve based surfaces
-   - app state and undo
-   - the three.js scene, viewports, cameras and navigation
-   - selection, picking and the gumball
-   - the command registry, where every tool is one `C(...)` line
-   - mouse and keyboard input
-   - the UI: toolbar, ribbon, menus, layers and properties
-   - files, the command line, the stadium example and init
+React draws the shell once. The engine then fills the toolbars and panels and handles everything in the viewport, finding its elements by id.
 
 ## How subdivision works
 
