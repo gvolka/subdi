@@ -16,14 +16,16 @@ import { CMD, runCmd } from '../commands/registry.js';
 import { hideTip } from '../ui/tooltips.js';
 import { refreshToolbar } from '../ui/toolbar.js';
 import { closeMenu } from '../ui/menus.js';
+import { touchDown, touchMove, touchUp } from './touch.js';
 
 /* ================= Input ================= */
 export let PTR=null;
 export function resetPointer(){PTR=null;}
-function localXY(e){const r=ov.getBoundingClientRect();return {x:e.clientX-r.left,y:e.clientY-r.top};}
-function vpAt(x,y){return VPS.find(v=>v.rect&&x>=v.rect.x&&x<v.rect.x+v.rect.w&&y>=v.rect.y&&y<v.rect.y+v.rect.h);}
+export function localXY(e){const r=ov.getBoundingClientRect();return {x:e.clientX-r.left,y:e.clientY-r.top};}
+export function vpAt(x,y){return VPS.find(v=>v.rect&&x>=v.rect.x&&x<v.rect.x+v.rect.w&&y>=v.rect.y&&y<v.rect.y+v.rect.h);}
 ov.addEventListener('contextmenu',e=>e.preventDefault());
 ov.addEventListener('pointerdown',e=>{
+  if(e.pointerType==='touch'){touchDown(e);return;}
   closeMenu();hideTip();if(document.activeElement&&document.activeElement!==document.body)document.activeElement.blur();
   const {x,y}=localXY(e),vp=vpAt(x,y);if(!vp)return;const vi=VPS.indexOf(vp);
   if(S.active!==vi){S.active=vi;layoutLabels();refreshToolbar();requestRender();}
@@ -40,6 +42,7 @@ ov.addEventListener('pointerdown',e=>{
   PTR={kind:'left',vp,x,y,sx:x,sy:y,hit:pickCurrent(vp,x,y),mod,moved:false};
 });
 ov.addEventListener('pointermove',e=>{
+  if(e.pointerType==='touch'){touchMove(e);return;}
   const {x,y}=localXY(e);
   if(!PTR||PTR.kind==='none'){const vp=vpAt(x,y);if(ITOOL){if(vp){updateCam(vp);iToolMove(vp,x,y);}return;}if(!PTR)scheduleHover(x,y,(e.ctrlKey||e.metaKey)&&e.shiftKey);return;}
   const dx=x-PTR.x,dy=y-PTR.y;
@@ -56,6 +59,7 @@ ov.addEventListener('pointermove',e=>{
   if(PTR.kind==='box'){PTR.x=x;PTR.y=y;requestRender();}
 });
 function endPtr(e){
+  if(e.pointerType==='touch'){touchUp(e);return;}
   if(!PTR)return;const P=PTR;PTR=null;
   if(P.kind==='nav'){if(!P.moved&&P.btn===2&&ITOOL){finishITool();}else if(!P.moved&&P.btn===2){if(S.lastCmd&&CMD[S.lastCmd]){msg('Repeat: '+CMD[S.lastCmd].label);runCmd(S.lastCmd);}}else if(P.moved){P.vp.hist.push(P.before);P.vp.fut.length=0;}}
   else if(P.kind==='xform')endXform();

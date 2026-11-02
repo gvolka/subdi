@@ -28,6 +28,7 @@ import './commands/dialogs.js';
 import './tools/interactive.js';
 import './commands/registry.js';
 import './input/pointer.js';
+import './input/touch.js';
 import './input/keyboard.js';
 import './ui/tooltips.js';
 import './ui/icons.js';
