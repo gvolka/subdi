@@ -10,7 +10,7 @@ import { localXY, vpAt } from './pointer.js';
 
 /* ================= Touch ================= */
 // One finger orbits the view the gesture started in. Two fingers pan, and pinching zooms around the middle of the fingers.
-const PINCH = 1.6; // how strongly a pinch zooms
+const PINCH = 1; // how strongly a pinch zooms, 1 keeps the model under the fingers
 const T = { pts: new Map(), mode: null, vp: null };
 
 export function touchDown(e) {
