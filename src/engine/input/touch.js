@@ -1,6 +1,6 @@
 import { S } from '../state/doc.js';
 import { VPS, updateCam, viewState } from '../view/viewports.js';
-import { navRotate } from '../view/navigation.js';
+import { navPan, navRotate, zoomAt } from '../view/navigation.js';
 import { layoutLabels, requestRender } from '../view/render.js';
 import { refreshToolbar } from '../ui/toolbar.js';
 import { hideTip } from '../ui/tooltips.js';
@@ -9,7 +9,8 @@ import { ov } from '../view/scene.js';
 import { localXY, vpAt } from './pointer.js';
 
 /* ================= Touch ================= */
-// One finger orbits the view the gesture started in.
+// One finger orbits the view the gesture started in. Two fingers pan, and pinching zooms around the middle of the fingers.
+const PINCH = 1.6; // how strongly a pinch zooms
 const T = { pts: new Map(), mode: null, vp: null };
 
 export function touchDown(e) {
@@ -24,6 +25,12 @@ export function touchDown(e) {
   }
   ov.setPointerCapture(e.pointerId);
   T.pts.set(e.pointerId, p);
+  if (T.pts.size === 2) { T.mode = 'pinch'; T.pinch = pinchOf(); }
+}
+
+function pinchOf() {
+  const [a, b] = [...T.pts.values()];
+  return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.max(Math.hypot(a.x - b.x, a.y - b.y), 1) };
 }
 
 export function touchMove(e) {
@@ -31,11 +38,17 @@ export function touchMove(e) {
   const p = localXY(e); T.pts.set(e.pointerId, p);
   if (T.mode === 'pending' && Math.hypot(p.x - T.sx, p.y - T.sy) > 8) T.mode = 'orbit';
   if (T.mode === 'orbit') { navRotate(T.vp, p.x - prev.x, p.y - prev.y); requestRender(); }
+  else if (T.mode === 'pinch' && T.pts.size === 2) {
+    const q = pinchOf(), o = T.pinch;
+    navPan(T.vp, q.x - o.x, q.y - o.y);
+    zoomAt(T.vp, q.x, q.y, Math.pow(o.d / q.d, PINCH));
+    T.pinch = q; requestRender();
+  }
 }
 
 export function touchUp(e) {
   if (!T.pts.delete(e.pointerId)) return;
-  if (T.pts.size) return;
-  if (T.mode === 'orbit') { T.vp.hist.push(T.before); T.vp.fut.length = 0; }
+  if (T.pts.size) { if (T.mode === 'pinch') T.mode = 'done'; return; } // wait for the last finger, so the view doesn't jump
+  if (T.mode === 'orbit' || T.mode === 'pinch' || T.mode === 'done') { T.vp.hist.push(T.before); T.vp.fut.length = 0; }
   T.mode = null; requestRender();
 }
