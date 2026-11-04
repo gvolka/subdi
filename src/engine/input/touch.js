@@ -7,9 +7,12 @@ import { hideTip } from '../ui/tooltips.js';
 import { closeMenu } from '../ui/menus.js';
 import { ov } from '../view/scene.js';
 import { localXY, vpAt } from './pointer.js';
+import { onSelChange, selApply, selClear, selCount } from '../select/selection.js';
+import { pickCurrent, pickEdge, pickFace, pickVertex } from '../select/picking.js';
+import { ITOOL, iToolClick } from '../tools/interactive.js';
 
 /* ================= Touch ================= */
-// One finger orbits the view the gesture started in. Two fingers pan, and pinching zooms around the middle of the fingers.
+// Tap selects. One finger orbits the view the gesture started in. Two fingers pan, and pinching zooms around the middle of the fingers.
 const PINCH = 1; // how strongly a pinch zooms, 1 keeps the model under the fingers
 const T = { pts: new Map(), mode: null, vp: null };
 
@@ -21,7 +24,7 @@ export function touchDown(e) {
     const vi = VPS.indexOf(vp);
     if (S.active !== vi) { S.active = vi; layoutLabels(); refreshToolbar(); requestRender(); }
     updateCam(vp);
-    Object.assign(T, { vp, mode: 'pending', sx: p.x, sy: p.y, before: viewState(vp) });
+    Object.assign(T, { vp, mode: 'pending', sx: p.x, sy: p.y, t0: performance.now(), before: viewState(vp) });
   }
   ov.setPointerCapture(e.pointerId);
   T.pts.set(e.pointerId, p);
@@ -49,6 +52,23 @@ export function touchMove(e) {
 export function touchUp(e) {
   if (!T.pts.delete(e.pointerId)) return;
   if (T.pts.size) { if (T.mode === 'pinch') T.mode = 'done'; return; } // wait for the last finger, so the view doesn't jump
-  if (T.mode === 'orbit' || T.mode === 'pinch' || T.mode === 'done') { T.vp.hist.push(T.before); T.vp.fut.length = 0; }
+  if (T.mode === 'pending' && performance.now() - T.t0 < 500) tap(T.vp, T.sx, T.sy);
+  else if (T.mode === 'orbit' || T.mode === 'pinch' || T.mode === 'done') { T.vp.hist.push(T.before); T.vp.fut.length = 0; }
   T.mode = null; requestRender();
+}
+
+// fingers are less exact than a mouse, so points and edges get a bigger pick radius
+function touchPick(vp, x, y) {
+  if (S.mode === 'vertex') return pickVertex(vp, x, y, 22);
+  if (S.mode === 'edge') return pickEdge(vp, x, y, 16);
+  if (S.mode === 'face') return pickFace(vp, x, y);
+  return pickCurrent(vp, x, y);
+}
+
+function tap(vp, x, y) {
+  updateCam(vp);
+  if (ITOOL) { iToolClick(vp, x, y); return; }
+  const hit = touchPick(vp, x, y);
+  if (hit) selApply([hit], 'replace');
+  else if (selCount()) { selClear(); onSelChange(); }
 }
