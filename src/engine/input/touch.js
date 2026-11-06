@@ -10,10 +10,13 @@ import { localXY, pickLoopAt, setPointer, vpAt } from './pointer.js';
 import { onSelChange, selApply, selClear, selCount } from '../select/selection.js';
 import { boxSelect, pickCurrent, pickEdge, pickFace, pickVertex } from '../select/picking.js';
 import { msg } from '../ui/messages.js';
+import { gizmoFrame, gizmoHandles, hitHandle } from '../tools/gizmo.js';
+import { DRAG, beginXform, endXform, updateXform } from '../tools/transform.js';
 import { ITOOL, iToolClick } from '../tools/interactive.js';
 
 /* ================= Touch ================= */
 // Tap selects, double tap picks an edge loop (or connected faces). One finger orbits the view the gesture started in. Two fingers pan, and pinching zooms around the middle of the fingers.
+// Dragging a gumball handle with one finger moves, rotates or scales like the mouse.
 // Press and hold, then drag, to draw a selection window that adds to the selection.
 const PINCH = 1; // how strongly a pinch zooms, 1 keeps the model under the fingers
 const T = { pts: new Map(), mode: null, vp: null };
@@ -26,9 +29,12 @@ export function touchDown(e) {
     const vi = VPS.indexOf(vp);
     if (S.active !== vi) { S.active = vi; layoutLabels(); refreshToolbar(); requestRender(); }
     updateCam(vp);
-    Object.assign(T, { vp, mode: 'pending', sx: p.x, sy: p.y, t0: performance.now(), before: viewState(vp) });
+    Object.assign(T, { vp, id: e.pointerId, mode: 'pending', sx: p.x, sy: p.y, t0: performance.now(), before: viewState(vp) });
     clearTimeout(T.hold);
-    T.hold = setTimeout(() => {
+    const G = !ITOOL && !DRAG && gizmoFrame();
+    const h = G && hitHandle(gizmoHandles(vp, G), p.x, p.y, 12);
+    if (h && beginXform(vp, h, p.x, p.y)) { T.mode = 'xform'; requestRender(); }
+    else T.hold = setTimeout(() => {
       if (T.mode !== 'pending' || T.pts.size !== 1) return;
       T.mode = 'box'; setPointer({ kind: 'box', sx: T.sx, sy: T.sy, x: T.sx, y: T.sy });
       if (navigator.vibrate) navigator.vibrate(12);
@@ -37,6 +43,7 @@ export function touchDown(e) {
   }
   ov.setPointerCapture(e.pointerId);
   T.pts.set(e.pointerId, p);
+  if (T.mode === 'xform') return; // a second finger doesn't interrupt a gumball drag
   if (T.pts.size === 2) { clearTimeout(T.hold); if (T.mode === 'box') setPointer(null); T.mode = 'pinch'; T.pinch = pinchOf(); }
 }
 
@@ -48,7 +55,9 @@ function pinchOf() {
 export function touchMove(e) {
   const prev = T.pts.get(e.pointerId); if (!prev) return;
   const p = localXY(e); T.pts.set(e.pointerId, p);
+  if (e.pointerId !== T.id && T.mode !== 'pinch') return; // only the first finger drives one-finger gestures
   if (T.mode === 'pending' && Math.hypot(p.x - T.sx, p.y - T.sy) > 8) { clearTimeout(T.hold); T.mode = 'orbit'; }
+  if (T.mode === 'xform') { updateXform(p.x, p.y, e); return; }
   if (T.mode === 'box') { setPointer({ kind: 'box', sx: T.sx, sy: T.sy, x: p.x, y: p.y }); requestRender(); return; }
   if (T.mode === 'orbit') { navRotate(T.vp, p.x - prev.x, p.y - prev.y); requestRender(); }
   else if (T.mode === 'pinch' && T.pts.size === 2) {
@@ -64,6 +73,7 @@ export function touchUp(e) {
   if (T.pts.size) { if (T.mode === 'pinch') T.mode = 'done'; return; } // wait for the last finger, so the view doesn't jump
   clearTimeout(T.hold);
   if (T.mode === 'pending' && performance.now() - T.t0 < 500) tap(T.vp, T.sx, T.sy);
+  else if (T.mode === 'xform') endXform();
   else if (T.mode === 'box') {
     const p = localXY(e); setPointer(null);
     if (Math.hypot(p.x - T.sx, p.y - T.sy) > 6) boxSelect(T.vp, T.sx, T.sy, p.x, p.y, 'add', S.mode);

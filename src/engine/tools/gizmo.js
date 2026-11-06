@@ -36,12 +36,12 @@ export function gizmoHandles(vp,G){
   if(t==='scale')H.push({id:'u',type:'sc-uni',kind:'box',p:pc,big:true});
   if(t==='move'||t==='gumball')H.push({id:'c',type:'mv-free',kind:'dot',p:pc});
   return H;}
-export function hitHandle(H,x,y){
+export function hitHandle(H,x,y,pad=0){ // pad widens the hit area, used for touch
   for(const kind of ['dot','box','quad','arrow','poly'])for(const h of H){if(h.kind!==kind)continue;
-    if(kind==='dot'&&Math.hypot(h.p[0]-x,h.p[1]-y)<10)return h;
-    if(kind==='box'&&Math.abs(h.p[0]-x)<(h.big?10:8)&&Math.abs(h.p[1]-y)<(h.big?10:8))return h;
+    if(kind==='dot'&&Math.hypot(h.p[0]-x,h.p[1]-y)<10+pad)return h;
+    if(kind==='box'&&Math.abs(h.p[0]-x)<(h.big?10:8)+pad&&Math.abs(h.p[1]-y)<(h.big?10:8)+pad)return h;
     if(kind==='quad'&&pointInPoly(x,y,h.pts))return h;
-    if(kind==='arrow'&&segDist(x,y,h.p0,h.p1)[0]<7&&Math.hypot(x-h.p0[0],y-h.p0[1])>12)return h;
-    if(kind==='poly'){for(let i=0;i<h.pts.length-1;i++)if(segDist(x,y,h.pts[i],h.pts[i+1])[0]<6)return h;}}
+    if(kind==='arrow'&&segDist(x,y,h.p0,h.p1)[0]<7+pad&&Math.hypot(x-h.p0[0],y-h.p0[1])>12)return h;
+    if(kind==='poly'){for(let i=0;i<h.pts.length-1;i++)if(segDist(x,y,h.pts[i],h.pts[i+1])[0]<6+pad)return h;}}
   return null;}
 function pointInPoly(x,y,P){let ins=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const a=P[i],b=P[j];if((a[1]>y)!==(b[1]>y)&&x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])ins=!ins;}return ins;}
