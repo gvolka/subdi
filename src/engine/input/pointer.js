@@ -67,9 +67,13 @@ function endPtr(e){
   else if(P.kind==='box')boxSelect(P.vp,P.sx,P.sy,P.x,P.y,P.mod,P.anyType?(S.mode==='object'?'vertex':S.mode):S.mode);
   requestRender();}
 ov.addEventListener('pointerup',endPtr);ov.addEventListener('pointercancel',endPtr);
-ov.addEventListener('dblclick',e=>{const {x,y}=localXY(e),vp=vpAt(x,y);if(!vp)return;const any=(e.ctrlKey||e.metaKey)&&e.shiftKey;
-  if(S.mode==='edge'||any){const h=pickEdge(vp,x,y);if(h){const r=Ops.loopKeys(h.o.mesh,h.id);if(!e.shiftKey)selClear();const c=cs(h.o);r.forEach(k=>c.e.add(k));onSelChange();msg(`Edge loop: ${r.size} edges`);return;}}
-  if(S.mode==='face'){const h=pickFace(vp,x,y);if(h){const comps=Ops.components(h.o.mesh).find(c=>c.includes(h.id));selClear();cs(h.o).f=new Set(comps);onSelChange();}}});
+// double-click (or double tap): edge loop in edge mode, connected faces in face mode
+export function pickLoopAt(vp,x,y,add,any,R=8){
+  if(S.mode==='edge'||any){const h=pickEdge(vp,x,y,R);if(h){const r=Ops.loopKeys(h.o.mesh,h.id);if(!add)selClear();const c=cs(h.o);r.forEach(k=>c.e.add(k));onSelChange();msg(`Edge loop: ${r.size} edges`);return true;}}
+  if(S.mode==='face'){const h=pickFace(vp,x,y);if(h){const comps=Ops.components(h.o.mesh).find(c=>c.includes(h.id));selClear();cs(h.o).f=new Set(comps);onSelChange();return true;}}
+  return false;}
+let lastType='mouse';ov.addEventListener('pointerdown',e=>{lastType=e.pointerType;},true);
+ov.addEventListener('dblclick',e=>{if(lastType==='touch')return;const {x,y}=localXY(e),vp=vpAt(x,y);if(!vp)return;pickLoopAt(vp,x,y,e.shiftKey,(e.ctrlKey||e.metaKey)&&e.shiftKey);});
 ov.addEventListener('wheel',e=>{e.preventDefault();const {x,y}=localXY(e),vp=vpAt(x,y);if(!vp)return;
   const d=e.deltaMode===1?e.deltaY*16:e.deltaY;zoomAt(vp,x,y,Math.exp(clamp(d,-200,200)*0.0015));requestRender();},{passive:false});
 let hoverReq=null;

@@ -6,13 +6,13 @@ import { refreshToolbar } from '../ui/toolbar.js';
 import { hideTip } from '../ui/tooltips.js';
 import { closeMenu } from '../ui/menus.js';
 import { ov } from '../view/scene.js';
-import { localXY, vpAt } from './pointer.js';
+import { localXY, pickLoopAt, vpAt } from './pointer.js';
 import { onSelChange, selApply, selClear, selCount } from '../select/selection.js';
 import { pickCurrent, pickEdge, pickFace, pickVertex } from '../select/picking.js';
 import { ITOOL, iToolClick } from '../tools/interactive.js';
 
 /* ================= Touch ================= */
-// Tap selects. One finger orbits the view the gesture started in. Two fingers pan, and pinching zooms around the middle of the fingers.
+// Tap selects, double tap picks an edge loop (or connected faces). One finger orbits the view the gesture started in. Two fingers pan, and pinching zooms around the middle of the fingers.
 const PINCH = 1; // how strongly a pinch zooms, 1 keeps the model under the fingers
 const T = { pts: new Map(), mode: null, vp: null };
 
@@ -65,9 +65,13 @@ function touchPick(vp, x, y) {
   return pickCurrent(vp, x, y);
 }
 
+let lastTap = null;
 function tap(vp, x, y) {
   updateCam(vp);
   if (ITOOL) { iToolClick(vp, x, y); return; }
+  const now = performance.now(), dbl = lastTap && now - lastTap.t < 350 && Math.hypot(x - lastTap.x, y - lastTap.y) < 24;
+  lastTap = dbl ? null : { t: now, x, y };
+  if (dbl && pickLoopAt(vp, x, y, false, false, 16)) return;
   const hit = touchPick(vp, x, y);
   if (hit) selApply([hit], 'replace');
   else if (selCount()) { selClear(); onSelChange(); }
