@@ -21,6 +21,7 @@ import { touchDown, touchMove, touchUp } from './touch.js';
 /* ================= Input ================= */
 export let PTR=null;
 export function resetPointer(){PTR=null;}
+export function setPointer(v){PTR=v;}
 export function localXY(e){const r=ov.getBoundingClientRect();return {x:e.clientX-r.left,y:e.clientY-r.top};}
 export function vpAt(x,y){return VPS.find(v=>v.rect&&x>=v.rect.x&&x<v.rect.x+v.rect.w&&y>=v.rect.y&&y<v.rect.y+v.rect.h);}
 ov.addEventListener('contextmenu',e=>e.preventDefault());
