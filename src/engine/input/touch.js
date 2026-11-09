@@ -12,7 +12,7 @@ import { boxSelect, pickCurrent, pickEdge, pickFace, pickVertex } from '../selec
 import { msg } from '../ui/messages.js';
 import { gizmoFrame, gizmoHandles, hitHandle } from '../tools/gizmo.js';
 import { DRAG, beginXform, endXform, updateXform } from '../tools/transform.js';
-import { ITOOL, iToolClick } from '../tools/interactive.js';
+import { ITOOL, finishITool, iToolClick } from '../tools/interactive.js';
 
 /* ================= Touch ================= */
 // Tap selects, double tap picks an edge loop (or connected faces). One finger orbits the view the gesture started in. Two fingers pan, and pinching zooms around the middle of the fingers.
@@ -94,9 +94,10 @@ function touchPick(vp, x, y) {
 let lastTap = null;
 function tap(vp, x, y) {
   updateCam(vp);
-  if (ITOOL) { iToolClick(vp, x, y); return; }
   const now = performance.now(), dbl = lastTap && now - lastTap.t < 350 && Math.hypot(x - lastTap.x, y - lastTap.y) < 24;
   lastTap = dbl ? null : { t: now, x, y };
+  // curve and cut tools: tap adds a point, double tap finishes (there's no Enter key on a phone)
+  if (ITOOL) { if (dbl) finishITool(); else iToolClick(vp, x, y); return; }
   if (dbl && pickLoopAt(vp, x, y, false, false, 16)) return;
   const hit = touchPick(vp, x, y);
   if (hit) selApply([hit], 'replace');
