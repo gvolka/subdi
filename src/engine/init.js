@@ -22,7 +22,10 @@ function starter(){newDoc();const b=primBox(2,2);addObject(b,'Box 1',1);const t=
 export function init(){
   let loaded=false;try{const s=localStorage.getItem('subdi-doc')||localStorage.getItem('glasswork-subd-doc');if(s){restore(s,false);S.mode='object';loaded=true;}}catch(e){loaded=false;}
   if(!loaded||!DOC)starter();
-  try{if(localStorage.getItem('subdi-cmd')==='1')setCmdCollapsed(true);['layers','props'].forEach(id=>{if(localStorage.getItem('subdi-'+id)==='1')$('#'+id).classList.add('min');});}catch(e){}
+  // on a phone the panels would cover the model, so they start as small round buttons unless you opened them before
+  const phone=matchMedia('(max-width: 760px)').matches;
+  try{['layers','props'].forEach(id=>{const v=localStorage.getItem('subdi-'+id);if(v==='1'||(v===null&&phone))$('#'+id).classList.add('min');});}catch(e){}
+  try{if(localStorage.getItem('subdi-cmd')==='1')setCmdCollapsed(true);}catch(e){}
   fillCommandList();buildGrids();buildToolbar();buildRibbon();refreshLayers();refreshProps();layout();
   VPS.forEach(v=>{if(!v.rect){v.rect={x:0,y:0,w:800,h:600};updateCam(v);zoomBox(v,selBBox(false));v.rect=null;}else zoomBox(v,selBBox(false));});
   window.addEventListener('resize',()=>{layout();layoutChrome();});
