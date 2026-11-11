@@ -9,6 +9,7 @@ import { hideTip } from './tooltips.js';
 import { svg } from './icons.js';
 import { openFileMenu } from './menus.js';
 import { refreshProps } from './properties.js';
+import { layoutChrome } from './ribbon.js';
 
 const TB=[
   {brand:1},
@@ -34,6 +35,11 @@ export function buildToolbar(){
     else if(b.spacer){const d=document.createElement('div');d.className='spacer';bar.append(d);}
     else if(b.seg){const d=document.createElement('div');d.className='seg';b.seg.forEach(x=>d.append(mkBtn(x)));bar.append(d);}
     else bar.append(mkBtn(b));}
+  // on narrow screens the toolbar doesn't fit, so a button at the end opens it into several rows
+  const more=document.createElement('button');more.className='tb more';more.id='b-more';more.innerHTML=svg('more');
+  more.setAttribute('aria-expanded','false');more.setAttribute('aria-label','Show all tools');more.dataset.tip='Show all tools';
+  more.onclick=()=>{hideTip();const open=bar.classList.toggle('open');more.setAttribute('aria-expanded',String(open));more.dataset.tip=open?'Show fewer tools':'Show all tools';more.setAttribute('aria-label',more.dataset.tip);more.classList.toggle('lit',open);layoutChrome();};
+  bar.append(more);
   refreshToolbar();}
 export function refreshToolbar(){
   const on=(id,v,cls='on')=>{const el=document.getElementById('b-'+id);if(el)el.classList.toggle(cls,!!v);};

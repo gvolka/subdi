@@ -23,5 +23,6 @@ export function layoutChrome(){
   wrap.querySelectorAll('.pill').forEach(p=>p.classList.remove('clip'));let hidden=0;
   if(!open){const wr=wrap.getBoundingClientRect();wrap.querySelectorAll('.pill').forEach(p=>{if(p.getBoundingClientRect().right>wr.right+0.5){p.classList.add('clip');hidden++;}});}
   const t=$('#ribtoggle');t.dataset.tip=open?'Show fewer commands':`Show all commands${hidden?` (${hidden} more)`:''}`;
+  rb.style.top=($('#topbar').getBoundingClientRect().bottom+8)+'px'; // the toolbar can grow when opened on a phone
   const row2=$('#row2');row2.style.top=(rb.getBoundingClientRect().bottom+8)+'px';
   $('#side').style.top=(row2.getBoundingClientRect().bottom+10)+'px';layoutLabels();}

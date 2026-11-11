@@ -1,5 +1,6 @@
 /* ================= UI: icons, toolbar ================= */
 const IC={
+  more:'<circle cx="6" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18" cy="12" r="1.3"/>',
   file:'<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>',
   import:'<path d="M3.5 12h11m0 0-4-4m4 4-4 4"/><path d="M13 4h4.5a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H13"/>',
   download:'<path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5"/><path d="M5 19.5h14"/>',
