@@ -12,7 +12,11 @@ function mkPill(id,label){const c=CMD[id],b=document.createElement('button');b.c
   b.dataset.tip=(c.tip||c.label)+(c.why&&c.avail?' · needs: '+c.why.toLowerCase():'');if(c.key)b.dataset.key=c.key;b.onclick=()=>{hideTip();runCmd(id);};return b;}
 export function buildRibbon(){
   const w=$('#ribwrap');w.innerHTML='';RIB.forEach(id=>w.append(mkPill(id)));
-  const sr=$('#selrow');sr.innerHTML='<span class="rlabel">Select</span>';SELROW.forEach(([id,l])=>sr.append(mkPill(id,l)));
+  const sr=$('#selrow');sr.innerHTML='<span class="rlabel">Select</span>';
+  const st=document.createElement('button');st.className='tb more';st.id='seltoggle';st.innerHTML=svg('more');st.dataset.tip='Selection tools';
+  st.setAttribute('aria-label','Selection tools');st.setAttribute('aria-expanded','false');
+  st.onclick=()=>{hideTip();const open=sr.classList.toggle('open');st.setAttribute('aria-expanded',String(open));st.classList.toggle('lit',open);layoutChrome();};sr.append(st); // only shown on phones
+  SELROW.forEach(([id,l])=>sr.append(mkPill(id,l)));
   const cr=$('#crvrow');cr.innerHTML='';const tg=document.createElement('button');tg.className='tb';tg.id='crvtoggle';tg.dataset.tip='Curves & SubD from curves';tg.innerHTML=svg('curve');
   tg.onclick=()=>{hideTip();cr.classList.toggle('open');tg.classList.toggle('lit',cr.classList.contains('open'));layoutChrome();};cr.append(tg);
   const lab=document.createElement('span');lab.className='rlabel';lab.textContent='Curves';cr.append(lab);CRVROW.forEach(([id,l])=>cr.append(mkPill(id,l)));

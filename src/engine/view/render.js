@@ -20,7 +20,7 @@ export function layout(){
     VPS[2].rect={x:0,y:h2+g,w:w2-g,h:H-h2-g};VPS[3].rect={x:w2+g,y:h2+g,w:W-w2-g,h:H-h2-g};}
   VPS.forEach(v=>{if(v.rect)updateCam(v);});layoutLabels();requestRender();
 }
-function safeTop(){const r=$('#ribbon').getBoundingClientRect();return r.bottom+10;}
+function safeTop(){const r=$('#ribbon').getBoundingClientRect();if(innerWidth<=760){const r2=$('#row2').getBoundingClientRect();return Math.max(r.bottom,r2.bottom)+10;}return r.bottom+10;} // on phones the curve and select rows sit under the ribbon
 export function layoutLabels(){
   const st=safeTop();
   VPS.forEach((vp,i)=>{let el=LABELS[i];if(!el){el=document.createElement('button');el.className='vplabel';host.appendChild(el);LABELS[i]=el;el.dataset.tip='Click for view & display options · double-click to maximize';
