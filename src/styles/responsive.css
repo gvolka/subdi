@@ -28,3 +28,14 @@
   .vplabel{padding:8px 14px}
   .btn{height:42px}
 }
+/* ---------- phones: page and command line ---------- */
+html,body{overscroll-behavior:none}
+#app{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+@media (max-width:600px){
+  #cmdbar .lbl,#coords{display:none}
+  #cmd{flex:1 1 140px}
+  #msg{font-size:12px}
+  #toast{bottom:calc(84px + env(safe-area-inset-bottom,0px));max-width:calc(100vw - 32px);white-space:normal;text-align:center;border-radius:20px}
+  #help{max-height:calc(100dvh - 32px);overflow:auto}
+  #dialog{max-height:calc(100dvh - 32px);overflow:auto}
+}
