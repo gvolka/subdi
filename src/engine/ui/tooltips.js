@@ -13,3 +13,10 @@ let lastPointer='mouse';
 document.addEventListener('pointerdown',e=>{lastPointer=e.pointerType;},true);
 document.addEventListener('mouseover',e=>{if(lastPointer==='touch')return;const el=e.target.closest&&e.target.closest('[data-tip]');if(el===tipFor)return;hideTip();if(!el)return;tipFor=el;tipT=setTimeout(()=>showTip(el),350);});
 document.addEventListener('pointerdown',hideTip,true);
+
+// Icon buttons only have a tooltip, so give screen readers the same text as the button's name.
+// Buttons are rebuilt often (layers, toolbar), so this watches the app instead of being called by hand.
+function nameIconButtons(){document.querySelectorAll('#app button[data-tip],#app input[data-tip]').forEach(b=>{
+  if(b.tagName==='BUTTON'&&b.textContent.trim())return;const t=b.dataset.tip;if(b.getAttribute('aria-label')!==t)b.setAttribute('aria-label',t);});}
+new MutationObserver(nameIconButtons).observe($('#app'),{subtree:true,childList:true,attributes:true,attributeFilter:['data-tip']});
+nameIconButtons();

@@ -3,7 +3,7 @@ import Icon from './Icon.jsx';
 export default function CommandBar() {
   return (
     <footer id="cmdbar" className="glass cap">
-      <span className="lbl">Command</span>
+      <label className="lbl" htmlFor="cmd">Command</label>
       <input id="cmd" list="cmdlist" placeholder="Type a command…" autoComplete="off" spellCheck="false" />
       <datalist id="cmdlist"></datalist>
       <span id="msg"></span>
