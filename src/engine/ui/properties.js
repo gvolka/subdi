@@ -35,7 +35,7 @@ export function refreshProps(){
     <label for="p-soft">Soft radius</label><input class="fld" id="p-soft" value="${S.softR}">
     <label for="p-grid">Grid snap</label><input class="fld" id="p-grid" value="${S.grid}">
     <label for="p-ang">Angle snap°</label><input class="fld" id="p-ang" value="${S.angle}">
-    <label for="p-weld">Weld tol.</label><input class="fld" id="p-weld" value="${S.weldTol}">
+    <label for="p-weldtol">Weld tol.</label><input class="fld" id="p-weldtol" value="${S.weldTol}">
     <label for="p-sym">Symmetry</label><select class="fld" id="p-sym">${AX.map((a,i)=>`<option value="${i}" ${i===S.symAxis?'selected':''}>${a} = 0 plane</option>`).join('')}</select></div>`;
   el.innerHTML=h;
   const num=(id,fn)=>{const i=document.getElementById(id);if(i)i.onchange=()=>{const v=parseFloat(i.value);if(isFinite(v))fn(v);refreshProps();};};
@@ -44,6 +44,6 @@ export function refreshProps(){
   [0,1,2].forEach(i=>num('p-c'+i,v=>{const G=gizmoFrame();if(!G)return;const d=[0,0,0];d[i]=v-G.c[i];pushUndo();setDrag({items:collectItems()});applyXform(p=>vadd(p,d));setDrag(null);scheduleSave();}));
   const lv=$('#p-level');lv.oninput=()=>{S.level=+lv.value;DOC.objects.forEach(markDirty);msg('Smooth display level '+S.level);};
   $('#p-indiv').onchange=e=>{S.indiv=e.target.checked;};$('#p-offs').onchange=e=>{S.offSolid=e.target.checked;};num('p-off',v=>S.offset=v);
-  num('p-ext',v=>S.extrude=v);num('p-ins',v=>S.inset=clamp(v,0.01,0.99));num('p-soft',v=>{S.softR=Math.max(0.01,v);requestRender();});num('p-grid',v=>S.grid=Math.max(1e-4,v));num('p-ang',v=>S.angle=Math.max(0.1,v));num('p-weld',v=>S.weldTol=Math.max(1e-6,v));
+  num('p-ext',v=>S.extrude=v);num('p-ins',v=>S.inset=clamp(v,0.01,0.99));num('p-soft',v=>{S.softR=Math.max(0.01,v);requestRender();});num('p-grid',v=>S.grid=Math.max(1e-4,v));num('p-ang',v=>S.angle=Math.max(0.1,v));num('p-weldtol',v=>S.weldTol=Math.max(1e-6,v));
   $('#p-sym').onchange=e=>{S.symAxis=+e.target.value;refreshToolbar();};
 }
