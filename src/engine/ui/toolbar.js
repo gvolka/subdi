@@ -42,7 +42,7 @@ export function buildToolbar(){
   bar.append(more);
   refreshToolbar();}
 export function refreshToolbar(){
-  const on=(id,v,cls='on')=>{const el=document.getElementById('b-'+id);if(el)el.classList.toggle(cls,!!v);};
+  const on=(id,v,cls='on')=>{const el=document.getElementById('b-'+id);if(el){el.classList.toggle(cls,!!v);el.setAttribute('aria-pressed',String(!!v));}};
   ['object','vertex','edge','face'].forEach(m=>on('m-'+m,S.mode===m));
   ['select','gumball','move','rotate','scale'].forEach(t=>on('t-'+t,S.tool===t));
   on('orient',S.orient==='normal','lit');on('snap',S.snap,'lit');on('sym',S.sym,'lit');on('soft',S.soft,'lit');on('smooth',S.smooth,'lit');on('cage',S.showCage,'lit');on('quad',S.layout==='quad','lit');

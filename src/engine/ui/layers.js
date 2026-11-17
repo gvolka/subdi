@@ -31,7 +31,8 @@ $('#l-del').onclick=()=>{const l=DOC.layers.find(x=>x.id===DOC.current);if(DOC.l
   const n=DOC.objects.filter(o=>o.layer===l.id).length;if(n)return toast(`“${l.name}” has ${n} object(s) — move them first`);pushUndo();DOC.layers=DOC.layers.filter(x=>x!==l);DOC.current=DOC.layers[0].id;refreshLayers();msg('Layer deleted');};
 $('#l-assign').onclick=()=>{const T=objTargets(true,true);if(!T.length)return toast('Select objects to move');pushUndo();T.forEach(o=>{o.layer=DOC.current;markDirty(o);});sanitizeSel();onSelChange();refreshLayers();toast(`Moved ${T.length} object(s) to “${DOC.layers.find(l=>l.id===DOC.current).name}”`);};
 $('#l-select').onclick=()=>{if(S.mode!=='object')setMode('object');selClear();DOC.objects.filter(o=>o.layer===DOC.current&&isPickable(o)).forEach(o=>SEL.objs.add(o.id));onSelChange();msg(`${SEL.objs.size} object(s) selected`);};
-function setPanelMin(p,min){p.classList.toggle('min',min);try{localStorage.setItem('subdi-'+p.id,min?'1':'0');}catch(e){}hideTip();}
+function setPanelMin(p,min){const had=p.contains(document.activeElement);p.classList.toggle('min',min);try{localStorage.setItem('subdi-'+p.id,min?'1':'0');}catch(e){}hideTip();
+  if(had){const f=p.querySelector(min?'.expand':'[data-collapse]');if(f)f.focus();}} // keep keyboard focus on the panel's other button
 document.querySelectorAll('[data-collapse]').forEach(b=>b.onclick=()=>setPanelMin(b.closest('.panel'),true));
 document.querySelectorAll('.panel .expand').forEach(b=>b.onclick=()=>setPanelMin(b.closest('.panel'),false));
 $('#ribtoggle').onclick=()=>{hideTip();const rb=$('#ribbon');rb.classList.toggle('open');$('#ribtoggle').classList.toggle('lit',rb.classList.contains('open'));layoutChrome();};
