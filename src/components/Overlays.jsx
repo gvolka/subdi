@@ -8,7 +8,7 @@ export default function Overlays() {
       <Help />
       <div id="scrim" hidden></div>
       <div id="dialog" className="glass" hidden role="dialog" aria-modal="true"></div>
-      <div id="toast" className="glass"></div>
+      <div id="toast" className="glass" role="status" aria-live="polite"></div>
       <input type="file" id="fileIn" hidden />
     </>
   );
