@@ -18,6 +18,8 @@ window.addEventListener('keydown',e=>{
   const tag=(e.target.tagName||'').toLowerCase();const typing=tag==='input'||tag==='textarea'||tag==='select';
   if(!$('#dialog').hidden){if(e.key==='Escape')closeDialog();return;}
   if(typing){if(e.key==='Escape')e.target.blur();return;}
+  if(tag==='button'&&(e.key==='Enter'||e.key===' '))return; // let a focused button handle its own Enter and Space
+  if($('#menu').contains(e.target)&&e.key!=='Escape')return;
   const k=e.key,ctrl=e.ctrlKey||e.metaKey;
   if(ITOOL){if(k==='Escape'){finishITool(ITOOL.kind==='curve');return;}if(k==='Enter'){finishITool();return;}if(k==='Backspace'&&ITOOL.kind==='curve'){e.preventDefault();ITOOL.pts.pop();requestRender();return;}}
   if(k==='Escape'){if(DRAG){cancelXform();resetPointer();}else if(!$('#menu').hidden)closeMenu();else if(!$('#help').hidden)toggleHelp(false);else{selClear();onSelChange();}return;}
