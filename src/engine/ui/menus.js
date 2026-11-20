@@ -34,7 +34,14 @@ export function openVpMenu(i,el){const vp=VPS[i];S.active=i;refreshToolbar();
     {head:'Display'},...DISPLAYS.map(([d,l])=>({label:l,check:vp.display===d,run:disp(d)})),'hr',
     {label:S.layout==='quad'?'Maximize viewport':'Show 4 viewports',run:()=>toggleMax(i)},{label:'Zoom extents',run:()=>zoomBox(vp,selBBox(false))},
     {label:'Previous view',key:'Home',run:()=>{if(vp.hist.length){vp.fut.push(viewState(vp));setView(vp,vp.hist.pop());}}}],el);}
-export function openDialog(html,mount){closeMenu();hideTip();$('#scrim').hidden=false;const d=$('#dialog');d.innerHTML=html;d.hidden=false;mount(d);const f=d.querySelector('.btn.primary');if(f)f.focus();}
-export function closeDialog(){$('#scrim').hidden=true;$('#dialog').hidden=true;}
+// Dialogs keep keyboard focus inside them while open and hand it back to where it was when they close.
+let dialogReturn=null;
+export function openDialog(html,mount){closeMenu();hideTip();dialogReturn=document.activeElement;$('#scrim').hidden=false;const d=$('#dialog');d.innerHTML=html;d.hidden=false;
+  const h=d.querySelector('h3');if(h){h.id='dialog-title';d.setAttribute('aria-labelledby','dialog-title');}
+  mount(d);const f=d.querySelector('.btn.primary');if(f)f.focus();}
+export function closeDialog(){$('#scrim').hidden=true;$('#dialog').hidden=true;const r=dialogReturn;dialogReturn=null;if(r&&r.isConnected&&r.focus)r.focus();}
+$('#dialog').addEventListener('keydown',e=>{if(e.key!=='Tab')return;
+  const f=[...$('#dialog').querySelectorAll('button,input:not([disabled]),select,[tabindex]:not([tabindex="-1"])')].filter(x=>x.offsetParent!==null);if(!f.length)return;
+  const first=f[0],last=f[f.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}});
 $('#scrim').addEventListener('pointerdown',closeDialog);
 export function toggleHelp(force){const h=$('#help');const show=force===undefined?h.hidden:force;h.hidden=!show;}
