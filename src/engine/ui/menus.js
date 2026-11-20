@@ -18,10 +18,19 @@ function openMenu(items,anchor){
     const b=document.createElement('button');const sp=document.createElement('span');sp.textContent=it.label;sp.style.flex='1';b.append(sp);
     if(it.key){const kb=document.createElement('kbd');kb.textContent=it.key;b.append(kb);}
     if(it.check!==undefined){b.classList.add('chk');b.classList.toggle('on',!!it.check);}
-    if(it.disabled)b.disabled=true;b.onclick=()=>{closeMenu();it.run();};m.append(b);}
-  m.hidden=false;const r=anchor.getBoundingClientRect();const mw=m.offsetWidth,mh=m.offsetHeight;
-  m.style.left=clamp(r.left,8,innerWidth-mw-8)+'px';m.style.top=clamp(r.bottom+8,8,innerHeight-mh-8)+'px';}
-export function closeMenu(){$('#menu').hidden=true;}
+    b.setAttribute('role',it.check!==undefined?'menuitemcheckbox':'menuitem');if(it.check!==undefined)b.setAttribute('aria-checked',String(!!it.check));b.tabIndex=-1;
+    if(it.disabled)b.disabled=true;b.onclick=()=>{closeMenu(true);it.run();};m.append(b);}
+  m.setAttribute('role','menu');menuReturn=anchor;anchor.setAttribute('aria-expanded','true');m.hidden=false;const r=anchor.getBoundingClientRect();const mw=m.offsetWidth,mh=m.offsetHeight;
+  m.style.left=clamp(r.left,8,innerWidth-mw-8)+'px';m.style.top=clamp(r.bottom+8,8,innerHeight-mh-8)+'px';
+  if(anchor.matches(':focus-visible')){const f=m.querySelector('button:not([disabled])');if(f)f.focus();}} // opened from the keyboard: start on the first item
+let menuReturn=null;
+export function closeMenu(refocus){const m=$('#menu');if(m.hidden)return;m.hidden=true;const r=menuReturn;menuReturn=null;
+  if(r){r.setAttribute('aria-expanded','false');if(refocus&&r.isConnected)r.focus();}}
+// arrow keys move through a menu, Escape closes it and goes back to the button that opened it
+$('#menu').addEventListener('keydown',e=>{const items=[...$('#menu').querySelectorAll('button:not([disabled])')];const i=items.indexOf(document.activeElement);
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();e.stopPropagation();const n=items.length;items[((i<0?(e.key==='ArrowDown'?-1:0):i)+(e.key==='ArrowDown'?1:-1)+n)%n].focus();}
+  else if(e.key==='Home'||e.key==='End'){e.preventDefault();e.stopPropagation();items[e.key==='Home'?0:items.length-1].focus();}
+  else if(e.key==='Escape'||e.key==='Tab'){e.preventDefault();e.stopPropagation();closeMenu(true);}});
 document.addEventListener('pointerdown',e=>{if(!$('#menu').hidden&&!$('#menu').contains(e.target)&&!e.target.closest('.tb,.vplabel,.pill'))closeMenu();});
 export function openFileMenu(el){openMenu([{label:'New model',run:()=>runCmd('new')},{label:'Open example: organic stadium',run:openStadium},{label:'Open project…',key:'Ctrl+O',run:()=>runCmd('open')},{label:'Save project',key:'Ctrl+S',run:()=>runCmd('save')},'hr',
   {label:'Import OBJ / FBX / STL…',run:()=>runCmd('import')},{label:'Download OBJ / FBX / STL…',run:()=>runCmd('download')}],el);}
