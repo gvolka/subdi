@@ -19,7 +19,7 @@ export default function App() {
   return (
     <>
       <div id="app">
-        <div id="view"></div>
+        <main id="view" aria-label="3D viewports"></main>
         <TopBar />
         <Ribbon />
         <ActionRows />
