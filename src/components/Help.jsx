@@ -1,4 +1,4 @@
-// Keyboard and mouse reference. The engine shows and hides it with ? or the help button.
+// Keyboard, mouse and touch reference. The engine shows and hides it with ? or the help button.
 const COLUMNS = [
   [
     { title: "Viewport (Rhino)", items: [
@@ -47,12 +47,28 @@ const COLUMNS = [
       ["Enter", "Repeat last command"],
     ] },
   ],
+  [
+    { title: "Touch (phones and tablets)", items: [
+      ["One finger drag", "Orbit the view"],
+      ["Two finger drag", "Pan"],
+      ["Pinch", "Zoom around your fingers"],
+      ["Tap", "Select by pick filter · tap empty space to clear"],
+      ["Double tap edge", "Edge loop (edge mode) · connected faces (face mode)"],
+      ["Hold, then drag", "Window select, adds to the selection"],
+      ["Drag a gumball handle", "Move, rotate or scale"],
+      ["Curve · Cut", "Tap to add points, double tap to finish"],
+      ["••• buttons", "Open the toolbar and select row into full rows"],
+    ] },
+  ],
 ];
 
 export default function Help() {
   return (
-    <div id="help" className="glass" hidden>
-      <h3>SubDi — controls</h3>
+    <div id="help" className="glass" hidden role="dialog" aria-labelledby="help-title">
+      <button className="tb help-close" aria-label="Close help" data-tip="Close" onClick={e => { e.currentTarget.closest('#help').hidden = true; }}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+      </button>
+      <h3 id="help-title">SubDi — controls</h3>
       <div className="info">Rhino viewport navigation and sub-object picking, Maya-style component editing. Type any command in the command line (Space to focus).</div>
       <div className="cols">
         {COLUMNS.map((col, i) => (

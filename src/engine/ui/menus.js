@@ -53,4 +53,6 @@ $('#dialog').addEventListener('keydown',e=>{if(e.key!=='Tab')return;
   const f=[...$('#dialog').querySelectorAll('button,input:not([disabled]),select,[tabindex]:not([tabindex="-1"])')].filter(x=>x.offsetParent!==null);if(!f.length)return;
   const first=f[0],last=f[f.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}});
 $('#scrim').addEventListener('pointerdown',closeDialog);
-export function toggleHelp(force){const h=$('#help');const show=force===undefined?h.hidden:force;h.hidden=!show;}
+let helpReturn=null;
+export function toggleHelp(force){const h=$('#help');const show=force===undefined?h.hidden:force;if(show===!h.hidden)return;h.hidden=!show;
+  if(show){helpReturn=document.activeElement;h.querySelector('.help-close').focus();}else if(helpReturn&&helpReturn.isConnected){helpReturn.focus();helpReturn=null;}}

@@ -39,3 +39,5 @@ html,body{overscroll-behavior:none}
   #help{max-height:calc(100dvh - 32px);overflow:auto}
   #dialog{max-height:calc(100dvh - 32px);overflow:auto}
 }
+/* touch users see the touch controls first in help */
+@media (pointer:coarse){#help .cols>div:last-child{order:-1}}
