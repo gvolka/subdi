@@ -80,6 +80,33 @@ Loop, Ring, Grow, Shrink and Invert are also in the selection bar on the right.
 ![Soft selection](media/soft-select.jpg)
 *Point mode in the front view with soft selection on (soft radius 4.5), lifting the roof crown.*
 
+## Phones and tablets
+
+SubDi works with touch. The gestures are:
+
+| Gesture | What it does |
+| --- | --- |
+| One finger drag | orbit the view |
+| Two finger drag | pan |
+| Pinch | zoom in and out around your fingers |
+| Tap | select whatever the pick mode allows |
+| Tap empty space | clear the selection |
+| Double tap an edge | select its edge loop (edge mode), or connected faces (face mode) |
+| Press and hold, then drag | window select, adds to the selection |
+| Drag a gumball handle | move, rotate or scale |
+| Tap · double tap (Curve and Cut) | add a point · finish |
+
+Pick and drag radiuses are bigger for fingers, so points and edges are easier to hit.
+
+On a phone the layout changes a bit:
+
+- The toolbar is one scrolling row. The **•••** button at its end opens it into full rows so every tool is visible, and tapping it again folds it back.
+- The ribbon's arrow button does the same for the modelling commands.
+- The select row shows just its label and a **•••** button until you open it.
+- The layers and properties panels start as small round buttons on the right so they don't cover the model. Tap one to open it.
+- Buttons are bigger on touch screens, and tooltips don't pop up after a tap.
+- Help (the **?** button) lists the touch controls first.
+
 ## Editing tools
 
 All tools are in the ribbon at the top. Hover a button to see what it does and its shortcut.
