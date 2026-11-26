@@ -39,7 +39,7 @@ export function touchDown(e) {
       T.mode = 'box'; setPointer({ kind: 'box', sx: T.sx, sy: T.sy, x: T.sx, y: T.sy });
       if (navigator.vibrate) navigator.vibrate(12);
       msg('Drag to select a window'); requestRender();
-    }, 600);
+    }, 450);
   }
   ov.setPointerCapture(e.pointerId);
   T.pts.set(e.pointerId, p);
