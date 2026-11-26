@@ -21,6 +21,8 @@ A small SubD modeller that runs in the browser. You push and pull a low poly con
 - Layers, a properties panel and a command line with every command in it
 - Import OBJ, FBX and STL, download OBJ, FBX and STL
 - Undo, redo and autosave in the browser
+- Touch gestures and a layout that fits phones and tablets
+- Keyboard and screen reader friendly controls
 
 ## How to run
 
@@ -169,6 +171,19 @@ The file is saved as a zip, for example `subdi-model-obj.zip`. Everything is exp
 
 **Save Project** (`Ctrl+S`) writes the whole scene to a `.json` file and **Open Project** (`Ctrl+O`) loads it back.
 
+## Accessibility
+
+- Every icon button has a name for screen readers, taken from its tooltip, and toggles (snap, soft selection, pick modes and so on) say whether they're on.
+- Buttons that open something (the toolbar and select row on phones, the ribbon, the command line) report whether they're open.
+- Status messages and toasts are announced as they change.
+- Menus work with the keyboard: arrow keys move, Home and End jump, Escape closes and goes back to the button that opened the menu.
+- Dialogs keep focus inside while they're open and give it back when they close. Help has a close button and gets focus when it opens.
+- Enter and Space on a focused button press that button and don't also trigger the viewport shortcuts.
+- Secondary text is darker than before so it passes contrast checks.
+- Animations are turned off when your system asks for reduced motion.
+
+The 3D view itself is a canvas, so a screen reader can't describe the model or pick things in it. Commands can still be run by typing their name in the command line.
+
 ## Keyboard shortcuts
 
 | Key | What it does |
@@ -246,7 +261,7 @@ The viewport shows level 2 by default. Downloads can go up to level 4.
 - It's built for light control nets. Dense meshes, especially imported ones, get slow quickly.
 - The model autosaves to the browser's local storage, so clearing site data clears your model. Use Save Project to keep a copy.
 - There's no booleans, no UVs and no materials. It's for shaping, not finishing.
-- It works on a phone or tablet but it's made for a mouse and keyboard.
+- On a phone the screen is small for 4 viewports, so single view works best there. Some Rhino style shortcuts (like Ctrl+Shift picking) have no touch version yet.
 
 ## About
 
