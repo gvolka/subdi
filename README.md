@@ -233,7 +233,7 @@ src/
     select/           selection helpers and picking
     tools/            gumball, transform drag, overlay drawing, curve and cut tools
     commands/         command registry (every tool is one C(...) line), op wrappers, dialogs
-    input/            mouse and keyboard
+    input/            mouse, keyboard and touch gestures
     ui/               toolbar, ribbon, menus, layers, properties, tooltips, command line
     examples/         the stadium example
 ```
