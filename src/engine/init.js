@@ -30,6 +30,7 @@ export function init(){
   VPS.forEach(v=>{if(!v.rect){v.rect={x:0,y:0,w:800,h:600};updateCam(v);zoomBox(v,selBBox(false));v.rect=null;}else zoomBox(v,selBBox(false));});
   window.addEventListener('resize',()=>{layout();layoutChrome();});
   try{if(location.hash==='#stadium'||!localStorage.getItem('subdi-stadium-shown')){localStorage.setItem('subdi-stadium-shown','1');setTimeout(openStadium,50);}}catch(e){if(location.hash==='#stadium')setTimeout(openStadium,50);}
-  msg('Right-drag to orbit · Shift+right-drag to pan · wheel to zoom · Ctrl+Shift+click picks any point, edge or face');
+  if(matchMedia('(pointer: coarse)').matches)msg('Drag to orbit · two fingers to pan · pinch to zoom · tap to select · hold and drag for a window');
+  else msg('Right-drag to orbit · Shift+right-drag to pan · wheel to zoom · Ctrl+Shift+click picks any point, edge or face');
   requestRender();
 }
